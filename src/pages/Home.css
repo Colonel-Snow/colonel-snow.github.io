@@ -12,6 +12,9 @@
   overflow: hidden;
   background: #000;
 
+  /* Length of both top brackets, so the two corners match. */
+  --scene-bracket-width: calc(var(--space-10) + var(--space-9));
+
   /*
     Chrome spacing, colour and type are NOT set here — they are the version
     contract, declared per version at the foot of this file. Only framing,
@@ -157,11 +160,61 @@
   background: var(--scrim-fill);
 }
 
+/*
+  The viewfinder as a screen: a soft pool of scanlines and glow that trails
+  the pointer, as if the cursor were catching the light on an LCD. It rides
+  the same eased --pointer-x/-y the drift hook writes, so it follows with the
+  drift's lag and needs no handler of its own. Hidden where that hook doesn't
+  run — touch devices and reduced motion — since it would just sit centred.
+*/
+.scene__glass {
+  --glass-x: calc((var(--pointer-x) + 1) * 50%);
+  --glass-y: calc((var(--pointer-y) + 1) * 50%);
+  --glass-reach: calc(var(--space-10) * 2);
+
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle var(--glass-reach) at var(--glass-x) var(--glass-y),
+      var(--color-hud-veil),
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      var(--color-hud-dim) 0 var(--border-thin),
+      transparent var(--border-thin) var(--space-1)
+    );
+  opacity: 0.35;
+  mask: radial-gradient(
+    circle var(--glass-reach) at var(--glass-x) var(--glass-y),
+    #000,
+    transparent
+  );
+  mix-blend-mode: screen;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .scene__glass {
+    display: block;
+  }
+}
+
+/*
+  Every overlay element gets the same halo, applied once here rather than
+  per element. A filter composites the subtree and shadows the result, so it
+  reaches text, SVG fills, and boxes whose borders are part-transparent --
+  none of which text-shadow or box-shadow could cover together.
+*/
 .scene__hud {
   position: absolute;
   inset: 0;
+  /* Lets the focus frame size itself against the HUD in cq units. */
+  container-type: size;
   color: var(--color-hud);
-  text-shadow: var(--shadow-hud);
+  filter: var(--filter-hud);
 }
 
 /* ---------------------------------- */
@@ -180,7 +233,12 @@
 .scene__bracket--tl {
   top: var(--scene-inset-y);
   left: var(--scene-inset-x);
+  border-top-left-radius: var(--corner-radius);
   align-items: flex-start;
+  /* Wide enough for the longest status word, so the corner doesn't
+     stretch and shrink as the status types out. Shared with the right
+     corner so the two top brackets are the same length. */
+  min-width: var(--scene-bracket-width);
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
@@ -188,43 +246,37 @@
 .scene__bracket--tr {
   top: var(--scene-inset-y);
   right: var(--scene-inset-x);
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: var(--space-9);
+  /* Fixed, not a minimum: a hover label that needs more room unfolds out
+     past the bracket's open end rather than stretching the corner. */
+  width: var(--scene-bracket-width);
+  align-items: flex-end;
+  border-top-right-radius: var(--corner-radius);
   border-left-color: transparent;
   border-bottom-color: transparent;
-}
-
-/* A length of the frame edge, picked up again beside the focus area. */
-.scene__rule {
-  position: absolute;
-  background: var(--color-hud-line);
-}
-
-.scene__rule--right {
-  top: 30%;
-  bottom: 34%;
-  right: var(--scene-inset-x);
-  width: var(--border-thin);
 }
 
 /* ---------------------------------- */
 /* Recording state                     */
 /* ---------------------------------- */
 
+/*
+  The live status light, in the top-left bracket.
+*/
+.scene__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
 .scene__rec {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-thin) solid var(--color-hud-line);
-  border-radius: var(--radius-pill);
   font-family: var(--font-display);
   font-size: var(--text-md);
   font-weight: var(--font-semibold);
   letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
 }
 
 .scene__rec-dot {
@@ -247,43 +299,173 @@
   }
 }
 
-.scene__timecode {
-  font-family: var(--font-mono);
-  /* Same 18px as the map labels and the credential row. */
-  font-size: var(--text-md);
-  letter-spacing: var(--tracking-wide);
-  font-variant-numeric: tabular-nums;
-}
-
 .scene__icon {
   display: block;
+  /* Between the 24 and 32 steps: 24 read too small, 32 too heavy. */
+  width: calc(var(--space-5) + var(--space-1));
+  height: calc(var(--space-5) + var(--space-1));
+}
+
+/* The corner controls: home, resume and LinkedIn, in a row in the
+   top-right bracket. */
+.scene__tools {
+  /*
+    One timing for the whole reveal: the glyph's slide, the label's unfold
+    and its fade all share it, so they read as a single movement. An
+    ease-in-out curve, so it starts gently and settles rather than snapping.
+    Home's dropdown waits out the same duration before it drops.
+  */
+  --tool-reveal-duration: 0.45s;
+  --tool-reveal: var(--tool-reveal-duration) cubic-bezier(0.65, 0, 0.35, 1);
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  /* Its own width, never squeezed to the bracket's: an open label runs out
+     past the bracket's open end instead of being clipped. */
+  width: max-content;
+}
+
+.scene__tool {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/*
+  The label folded away beside each glyph. A one-column grid animates from
+  0fr to 1fr, which unfolds it to exactly its own width without a magic
+  max-width. The row is anchored to the bracket's right edge, so as the
+  label opens the glyph slides left to make room for it.
+*/
+.scene__tool-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns var(--tool-reveal);
+}
+
+.scene__tool-label > span {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 0;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  opacity: 0;
+  transition: padding-left var(--tool-reveal), opacity var(--tool-reveal);
+}
+
+/* Hover only where there is a pointer to hover with, so a tap on a phone
+   doesn't leave a label stuck open. Keyboard focus opens it everywhere. */
+@media (hover: hover) {
+  .scene__tool:hover .scene__tool-label {
+    grid-template-columns: 1fr;
+  }
+
+  .scene__tool:hover .scene__tool-label > span {
+    padding-left: var(--space-2);
+    opacity: 1;
+  }
+}
+
+.scene__tool:focus-visible .scene__tool-label,
+.scene__tool[data-open='true'] .scene__tool-label {
+  grid-template-columns: 1fr;
+}
+
+.scene__tool:focus-visible .scene__tool-label > span,
+.scene__tool[data-open='true'] .scene__tool-label > span {
+  padding-left: var(--space-2);
+  opacity: 1;
+}
+
+/*
+  Home's dropdown: the pages under it, dropping into the frame from beneath
+  the Home glyph. The gap above is padding, not an offset, so the pointer
+  can travel from the glyph to the list without leaving the group.
+*/
+.scene__tool-group {
+  position: relative;
+}
+
+.scene__dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  list-style: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 calc(var(--space-2) * -1);
+  transition: opacity 0.2s ease, translate 0.2s ease, visibility 0s 0.2s;
+}
+
+.scene__dropdown[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  /* Held back until the Home label has finished unfolding, then drops.
+     Closing (the rule above) has no delay. */
+  transition: opacity 0.2s ease var(--tool-reveal-duration),
+    translate 0.2s ease var(--tool-reveal-duration),
+    visibility 0s var(--tool-reveal-duration);
+}
+
+.scene__dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-hud);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s ease, translate 0.2s ease;
+}
+
+.scene__dropdown-item .scene__icon {
   width: var(--space-5);
   height: var(--space-5);
 }
 
-/* The corner controls: resume, LinkedIn, and the exposure switch. */
-.scene__tool {
-  display: block;
-  padding: 0;
-  color: inherit;
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: rotate 0.35s ease, scale 0.2s ease;
+button.scene__dropdown-item:hover {
+  translate: var(--space-2) 0;
 }
 
-.scene__tool:hover {
-  scale: 1.15;
+button.scene__dropdown-item:focus-visible {
+  outline: var(--border-thick) solid var(--color-hud);
+  outline-offset: var(--space-1);
+}
+
+/* No page behind it yet: drawn, but quieter and inert. */
+.scene__dropdown-item[aria-disabled='true'] {
+  cursor: default;
+  color: var(--color-hud-dim);
 }
 
 .scene__tool:focus-visible {
   outline: var(--border-thick) solid var(--color-hud);
   outline-offset: var(--space-1);
-}
-
-/* Flipped once the darker exposure is the one on screen. */
-[data-scene='night'] .scene__tool--exposure {
-  rotate: 180deg;
 }
 
 /* ---------------------------------- */
@@ -293,6 +475,7 @@
 /* Positioned within the plate, so it holds its place against the photo. */
 .scene__titles {
   position: absolute;
+  filter: var(--filter-hud);
   top: var(--photo-anchor);
   left: 50%;
   /*
@@ -303,7 +486,9 @@
   translate:
     calc(-50% + (var(--pointer-x) * var(--drift-photo-x)))
     calc(var(--pointer-y) * var(--drift-photo-y));
-  width: min(90%, calc(var(--space-10) * 7));
+  /* Also capped to the screen: on a phone the plate is far wider than the
+     viewport, and 90% of it would run the tagline off both edges. */
+  width: min(90%, 90vw, calc(var(--space-10) * 7));
   text-align: center;
 }
 
@@ -324,94 +509,279 @@
 }
 
 .scene__tagline {
-  margin-top: var(--space-5);
+  /* Set against the display-size name above it, which needs more clearance
+     than body copy would. */
+  margin-top: var(--space-8);
   font-family: var(--font-display);
-  font-size: var(--text-base);
+  font-size: var(--text-xl);
   font-weight: var(--tagline-weight);
   letter-spacing: var(--tagline-tracking);
   color: var(--tagline-color);
+  /* Hidden by a version that sets the tagline into its inner viewport. */
+  display: var(--tagline-display);
+}
+
+.scene__tagline strong {
+  font-weight: var(--font-bold);
+  color: var(--color-hud);
 }
 
 /* ---------------------------------- */
 /* Focus frame                         */
 /* ---------------------------------- */
 
+/*
+  The focusing screen: a metering ring at the centre and five autofocus
+  points, one inside the ring and one at the middle of each edge of this box.
+  The ring is sized against the shorter side of the HUD so it always clears
+  the four outer points, however narrow or short the viewport gets.
+*/
 .scene__frame {
   position: absolute;
   top: 50%;
   left: 50%;
+  display: var(--focus-display);
   translate:
     calc(-50% - (var(--pointer-x) * var(--drift-frame-x)))
     calc(-50% - (var(--pointer-y) * var(--drift-frame-y)));
-  width: min(36%, calc(var(--space-10) * 4));
-  height: min(30%, calc(var(--space-10) * 2.5));
+  width: min(36cqw, calc(var(--space-10) * 4));
+  height: min(30cqh, calc(var(--space-10) * 2.5));
 }
 
-/*
-  A metering ring rather than a focus box — the shape a spot meter is etched
-  as on a focusing screen. The conic mask is the soft part: the stroke is
-  fullest at top and bottom and thins to nothing at either side, so the ring
-  settles into the photograph instead of being ruled over it. It sits on a
-  pseudo-element because a mask set on .scene__frame would take the edge
-  ticks with it, and those are children.
-*/
 .scene__frame::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border: var(--border-thin) solid var(--color-hud-veil);
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(18cqw, 15cqh, calc(var(--space-10) + var(--space-7)));
+  aspect-ratio: 1;
+  border: var(--border-thick) solid var(--color-hud);
   border-radius: 50%;
-  mask: conic-gradient(
-    #000,
-    transparent 25%,
-    #000 50%,
-    transparent 75%,
-    #000
+}
+
+/*
+  One AF point: a bracket pair with a filled square between. The brackets
+  are a full outline with the middle of its top and bottom masked away; they
+  sit on ::before so the mask doesn't take the square with it.
+*/
+.scene__af {
+  position: absolute;
+  translate: -50% -50%;
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+.scene__af::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--border-thick) solid var(--color-hud);
+  mask: linear-gradient(
+    to right,
+    #000 25%,
+    transparent 25% 75%,
+    #000 75%
   );
 }
 
-/* Centre marks on each edge, pointing in. */
-.scene__frame-tick {
+.scene__af::after {
+  content: '';
   position: absolute;
-  background: var(--color-hud-line);
+  inset: 0;
+  margin: auto;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--color-hud-veil);
+  border: var(--border-thin) solid var(--color-hud);
 }
 
-.scene__frame-tick--top,
-.scene__frame-tick--bottom {
-  left: 50%;
-  translate: -50% 0;
-  width: var(--border-thin);
-  height: var(--space-4);
-}
-
-.scene__frame-tick--top {
-  top: 0;
-}
-
-.scene__frame-tick--bottom {
-  bottom: 0;
-}
-
-.scene__frame-tick--left,
-.scene__frame-tick--right {
+.scene__af--center {
   top: 50%;
-  translate: 0 -50%;
-  width: var(--space-4);
-  height: var(--border-thin);
+  left: 50%;
 }
 
-.scene__frame-tick--left {
+.scene__af--top {
+  top: 0;
+  left: 50%;
+}
+
+.scene__af--bottom {
+  top: 100%;
+  left: 50%;
+}
+
+.scene__af--left {
+  top: 50%;
   left: 0;
 }
 
-.scene__frame-tick--right {
-  right: 0;
+.scene__af--right {
+  top: 50%;
+  left: 100%;
+}
+
+
+/* ---------------------------------- */
+/* AF reticle                          */
+/* ---------------------------------- */
+
+/*
+  04's focus element, in place of the focus frame: a video camera's AF
+  reticle. A segmented ring with a tick off each side marks the focus
+  point, and a pair of split, gently curved brackets marks the
+  wider tracking zone either side of it. Drifts with the focus frame's
+  travel. Whether it draws is the version's call (--reticle-display).
+*/
+.scene__reticle {
+  /* The overlay's own hairline weight, so the reticle reads as part of the
+     same instrument as the frame brackets rather than a sticker on it. Full
+     ink rather than the line tint: it floats over the brightest part of
+     the photo, where a tinted hairline disappears. */
+  --reticle-tick: var(--border-thin);
+  --reticle-ink: var(--color-hud);
+  /* The centre ring's four segments: how wide each gap is, centred on the
+     top, bottom and the two sides, where the side ticks meet it. */
+  --reticle-gap: 48deg;
+  /* Half the break at the middle of each side bracket. */
+  --reticle-break: var(--space-3);
+  --reticle-box: var(--space-9);
+  --reticle-side: var(--space-6);
+  --reticle-arc-height: var(--space-10);
+  /*
+    The arcs are slices of a circle whose radius equals their height, which
+    bows them out like parentheses. At that ratio the bow (how far the
+    middle sits outside the ends) is 1 - cos 30deg, about 0.134 of the
+    height; the serifs start there so they meet the arc's ends.
+  */
+  --reticle-arc-radius: var(--reticle-arc-height);
+  --reticle-arc-bow: calc(var(--reticle-arc-height) * 0.134);
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: var(--reticle-display);
+  align-items: center;
+  justify-content: space-between;
+  width: min(40cqw, calc(var(--space-10) * 4));
+  translate:
+    calc(-50% - (var(--pointer-x) * var(--drift-frame-x)))
+    calc(-50% - (var(--pointer-y) * var(--drift-frame-y)));
+}
+
+.scene__reticle-box {
+  position: relative;
+  width: var(--reticle-box);
+  height: var(--reticle-box);
+}
+
+/*
+  The centre: a ring broken into four segments, with a gap at the top, the
+  bottom and each side. A full ring, masked by a repeating conic gradient
+  that opens a --reticle-gap at each quarter.
+*/
+.scene__reticle-box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--reticle-tick) solid var(--reticle-ink);
+  border-radius: 50%;
+  mask: repeating-conic-gradient(
+    from calc(var(--reticle-gap) / 2),
+    #000 0 calc(90deg - var(--reticle-gap)),
+    transparent calc(90deg - var(--reticle-gap)) 90deg
+  );
+}
+
+/* The side ticks, running out from the box's midline on both sides. */
+.scene__reticle-box::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--reticle-side) * -1);
+  right: calc(var(--reticle-side) * -1);
+  height: var(--reticle-tick);
+  translate: 0 -50%;
+  background: linear-gradient(
+    to right,
+    var(--reticle-ink) 0 var(--reticle-side),
+    transparent var(--reticle-side) calc(100% - var(--reticle-side)),
+    var(--reticle-ink) calc(100% - var(--reticle-side))
+  );
+}
+
+/*
+  One side bracket: the near edge of a ring, bowed outward like a
+  parenthesis, with a short serif at each end turning in toward the box and
+  a break at the middle. Drawn as the left bracket; the right one is the same
+  element mirrored.
+*/
+.scene__reticle-arc {
+  width: calc(var(--reticle-arc-bow) + var(--space-3));
+  height: var(--reticle-arc-height);
+  background:
+    linear-gradient(var(--reticle-ink), var(--reticle-ink))
+      calc(var(--reticle-arc-bow) - var(--reticle-tick)) 0 /
+      var(--space-2) var(--reticle-tick) no-repeat,
+    linear-gradient(var(--reticle-ink), var(--reticle-ink))
+      calc(var(--reticle-arc-bow) - var(--reticle-tick)) 100% /
+      var(--space-2) var(--reticle-tick) no-repeat,
+    radial-gradient(
+      circle at var(--reticle-arc-radius) 50%,
+      transparent calc(var(--reticle-arc-radius) - var(--reticle-tick)),
+      var(--reticle-ink) calc(var(--reticle-arc-radius) - var(--reticle-tick))
+        var(--reticle-arc-radius),
+      transparent var(--reticle-arc-radius)
+    );
+  mask: linear-gradient(
+    to bottom,
+    #000 calc(50% - var(--reticle-break)),
+    transparent calc(50% - var(--reticle-break)) calc(50% + var(--reticle-break)),
+    #000 calc(50% + var(--reticle-break))
+  );
+}
+
+.scene__reticle-arc--right {
+  scale: -1 1;
+}
+
+/* ---------------------------------- */
+/* Lowered tagline                     */
+/* ---------------------------------- */
+
+/*
+  04's tagline drops from under the name to about a third of the way down,
+  centred over the subject, above the AF reticle. Whether it draws is the version's call (--lowered-display).
+*/
+.scene__lowered-tagline {
+  position: absolute;
+  top: 30cqh;
+  left: 50%;
+  translate: -50% -50%;
+  display: var(--lowered-display);
+  width: min(32cqw, calc(var(--space-10) * 4));
+  margin: 0;
+  font-family: var(--font-display);
+  /* Scales with the screen so it holds two lines. */
+  font-size: min(var(--text-lg), 1.3cqw);
+  font-weight: var(--font-regular);
+  letter-spacing: var(--tracking-wide);
+  line-height: var(--leading-snug);
+  text-align: center;
+  color: var(--color-hud);
+}
+
+.scene__lowered-tagline strong {
+  font-weight: var(--font-bold);
+  color: var(--color-hud);
 }
 
 /* ---------------------------------- */
 /* Viewfinder menu                     */
 /* ---------------------------------- */
 
+/* Placement only; the menu itself is ViewfinderMenu. Its labels line up
+   with the frame's corner brackets. */
 .scene__menu {
   position: absolute;
   top: 50%;
@@ -419,57 +789,9 @@
   translate: 0 -50%;
 }
 
-.scene__menu-list {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-display);
-  /* Body leading pads each line box, which reads as extra gap under the
-     large active item — display leading keeps the three items as one stack. */
-  line-height: var(--leading-tight);
-  text-transform: uppercase;
-}
-
-.scene__menu-item {
-  display: block;
-  padding: 0;
-  font-family: inherit;
-  text-transform: inherit;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  letter-spacing: var(--tracking-wider);
-  color: var(--color-hud-dim);
-  transition: color 0.2s ease, translate 0.2s ease;
-}
-
-/* Nudged right on hover, so the item leans out of the stack toward the frame. */
-.scene__menu-item:hover {
-  color: var(--color-hud);
-  translate: var(--space-2) 0;
-}
-
-.scene__menu-item:focus-visible {
-  outline: var(--border-thick) solid var(--color-hud);
-  outline-offset: var(--space-1);
-}
-
-/* `Play` has no destination yet, so it is a label, not a control. */
-span.scene__menu-item {
-  cursor: default;
-}
-
-.scene__menu-item[data-active='true'] {
-  font-size: var(--text-xl);
-  font-weight: var(--font-bold);
-  color: var(--color-hud);
-}
+/* ---------------------------------- */
+/* Tool column                         */
+/* ---------------------------------- */
 
 /* ---------------------------------- */
 /* Corner cards                        */
@@ -525,15 +847,6 @@ span.scene__menu-item {
   cursor: pointer;
 }
 
-.scene__card--button .scene__thumb {
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.scene__card--button:hover .scene__thumb {
-  background: var(--color-hud-veil);
-  border-color: var(--color-hud);
-}
-
 .scene__card--button:focus-visible {
   outline: var(--border-thick) solid var(--color-hud);
   outline-offset: var(--space-2);
@@ -548,24 +861,22 @@ span.scene__menu-item {
   height: var(--space-9);
   overflow: hidden;
   border: var(--border-thin) solid var(--color-hud-line);
-  /* Matches .scene__thumb, the card on the other side. */
+  /* Matches the expanding deck's tiles, on the card opposite. */
   border-radius: var(--radius-md);
-  transition: height 0.35s ease;
 }
 
 /*
-  Hovering opens the box up and pulls the map back, so the pin is read in
-  more of its surroundings. The card is anchored by its bottom edge, so the
-  box grows upward and the labels below it stay put.
+  Open (hovered, set from LocationCard) the box grows and the map pulls
+  back, so the pin is read in more of its surroundings. The card is anchored
+  by its bottom edge, so the box grows upward and the labels below it stay
+  put. These are only the end states; Motion springs between them.
 */
-@media (hover: hover) {
-  .scene__map:hover {
-    height: calc(var(--space-9) + var(--space-7));
-  }
+.scene__card--bl[data-open='true'] .scene__map {
+  height: calc(var(--space-9) + var(--space-7));
+}
 
-  .scene__map:hover .scene__map-view {
-    width: calc(100% * var(--map-zoom-out));
-  }
+.scene__card--bl[data-open='true'] .scene__map-view {
+  width: calc(100% * var(--map-zoom-out));
 }
 
 /*
@@ -583,7 +894,6 @@ span.scene__menu-item {
   width: calc(100% * var(--map-zoom));
   aspect-ratio: var(--map-aspect);
   translate: calc(-1 * var(--map-focus-x)) calc(-1 * var(--map-focus-y));
-  transition: width 0.35s ease;
 }
 
 /* The PNG carries the coastline in its alpha, so it masks a flat fill
@@ -624,32 +934,6 @@ span.scene__menu-item {
   translate: -50% -50%;
   border-radius: var(--radius-pill);
   background: var(--color-hud);
-  box-shadow: var(--shadow-hud);
-}
-
-.scene__thumb {
-  position: relative;
-  display: block;
-  height: var(--space-9);
-  border: var(--border-thin) solid var(--color-hud-line);
-  border-radius: var(--radius-md);
-}
-
-.scene__thumb--filled {
-  background: var(--color-hud-veil);
-}
-
-/* The focus pip at the centre of a captured frame. */
-.scene__thumb::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-hud-dim);
 }
 
 .scene__card-labels {
@@ -672,45 +956,7 @@ span.scene__menu-item {
 /* Credential line                     */
 /* ---------------------------------- */
 
-.scene__credential {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
 
-.scene__credential-box {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border: var(--border-thin) solid var(--color-hud-line);
-}
-
-
-/*
-  Set against the right edge as a counterweight to the menu: same midline,
-  same gap, mirrored. It is held a space clear of .scene__rule--right, which
-  runs down this edge through the middle of the frame, so the hairline reads
-  as the margin the type is set against rather than a line struck through it.
-*/
-.scene__meta {
-  position: absolute;
-  top: 50%;
-  right: calc(var(--scene-inset-x) + var(--space-4));
-  translate: 0 -50%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-4);
-  text-align: right;
-  /* Set to match .scene__card-labels, the type under the map. */
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: var(--font-medium);
-  letter-spacing: var(--tracking-wide);
-  line-height: var(--leading-tight);
-  text-transform: capitalize;
-  white-space: nowrap;
-}
 
 /* ---------------------------------- */
 /* Responsive                          */
@@ -728,21 +974,48 @@ span.scene__menu-item {
   }
 
   .scene__tagline {
-    margin-top: var(--space-4);
-    font-size: var(--text-sm);
-  }
-
-  .scene__timecode {
-    font-size: var(--text-base);
+    margin-top: var(--space-5);
+    font-size: var(--text-md);
   }
 
   .scene__rec {
     font-size: var(--text-sm);
   }
 
-  .scene__rule--right,
   .scene__corner {
     display: none;
+  }
+
+  /* Only a smaller reticle box fits here: the brackets, and full-length
+     side ticks, would land on the menu. */
+  .scene__reticle {
+    --reticle-box: var(--space-8);
+    --reticle-side: var(--space-4);
+    justify-content: center;
+  }
+
+  .scene__reticle-arc {
+    display: none;
+  }
+
+  /* Too narrow for the lowered tagline, so it returns under the name. */
+  .scene__lowered-tagline {
+    display: none;
+  }
+
+  .scene__tagline {
+    display: block;
+  }
+
+  /* The frame is too narrow here: the side points would land on the menu. */
+  .scene__af--left,
+  .scene__af--right {
+    display: none;
+  }
+
+  /* The status corner holds a shorter line here, so it clears the icons. */
+  .scene {
+    --scene-bracket-width: calc(var(--space-10) + var(--space-8));
   }
 
   /* Lift the cards so their labels clear the floating control. */
@@ -751,32 +1024,17 @@ span.scene__menu-item {
     width: calc(var(--space-9) + var(--space-6));
   }
 
-  .scene__thumb,
   .scene__map {
     height: var(--space-8);
+  }
+
+  .scene__card--br {
+    --expanding-deck-height: var(--space-8);
   }
 
   .scene__card-labels,
   .scene__card--br .scene__card-labels {
     font-size: var(--text-xs);
-  }
-
-  /* Nothing spare beside the name at this width, so it drops back to the
-     bottom edge, still stacked but centred over the two cards. */
-  .scene__meta {
-    top: auto;
-    right: auto;
-    bottom: calc(var(--scene-inset-y) + var(--space-10) + var(--space-4));
-    left: 50%;
-    translate: -50% 0;
-    align-items: center;
-    gap: var(--space-2);
-    text-align: center;
-    font-size: var(--text-xs);
-  }
-
-  .scene__menu-item[data-active='true'] {
-    font-size: var(--text-lg);
   }
 }
 
@@ -787,12 +1045,15 @@ span.scene__menu-item {
     animation: none;
   }
 
-  .scene__menu-item,
-  .scene__card--button .scene__thumb,
-  .scene__map,
-  .scene__map-view,
-  .scene__tool {
+  .scene__tool-label,
+  .scene__tool-label > span,
+  .scene__dropdown,
+  .scene__dropdown-item {
     transition: none;
+  }
+
+  button.scene__dropdown-item:hover {
+    translate: none;
   }
 }
 
@@ -818,12 +1079,19 @@ span.scene__menu-item {
     --scene-inset-x/y  chrome's distance from the viewport edge
     --color-hud*       the chrome palette, overriding the global tokens
                        inside this subtree only
-    --shadow-hud       how hard the chrome sits off the photograph
+    --filter-hud       how hard the whole overlay sits off the photograph
     --name-*           display type for the name
     --tagline-*        display type for the line under it
     --rec-animation    the recording light's whole animation shorthand
     --corner-radius    radius on the corner each bracket turns
     --scrim-fill       whatever is laid over the photograph for legibility
+    --focus-display    whether the focus frame (ring and AF points) draws
+    --reticle-display  whether the AF reticle draws in place of the focus
+                       frame: none, or flex
+    --lowered-display  whether the lowered tagline draws over the subject:
+                       none, or block
+    --tagline-display  the tagline under the name: block, or none when the
+                       lowered one replaces it
 */
 
 /* Version 01 — the camcorder read. Hard white, tight to the edge, blinking. */
@@ -836,7 +1104,8 @@ span.scene__menu-item {
   --color-hud-line: rgba(255, 255, 255, 0.88);
   --color-hud-veil: rgba(255, 255, 255, 0.28);
   --color-hud-rec: #ff3b30;
-  --shadow-hud: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.35);
+  --filter-hud: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5))
+    drop-shadow(0 0 2px rgba(0, 0, 0, 0.35));
 
   --name-weight: var(--font-semibold);
   --name-tracking: var(--tracking-wider);
@@ -845,8 +1114,12 @@ span.scene__menu-item {
   --tagline-color: var(--color-hud);
 
   --rec-animation: scene-rec-blink 1.4s steps(1, end) infinite;
-  --corner-radius: 0;
+  --corner-radius: var(--radius-md);
   --scrim-fill: var(--color-scrim);
+  --focus-display: block;
+  --reticle-display: none;
+  --lowered-display: none;
+  --tagline-display: block;
 }
 
 /*
@@ -857,8 +1130,8 @@ span.scene__menu-item {
   pulses instead of flashing.
 */
 .scene[data-version='02'] {
-  --scene-inset-x: var(--space-7);
-  --scene-inset-y: var(--space-6);
+  --scene-inset-x: var(--space-5);
+  --scene-inset-y: var(--space-5);
 
   --color-hud: #f7f4f0;
   --color-hud-dim: rgba(247, 244, 240, 0.62);
@@ -866,12 +1139,12 @@ span.scene__menu-item {
   --color-hud-veil: rgba(247, 244, 240, 0.18);
   /* A tally lamp, not a warning light. */
   --color-hud-rec: #ff6b5a;
-  --shadow-hud: 0 1px 3px rgba(0, 0, 0, 0.42);
+  --filter-hud: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.42));
 
-  /* Semibold set wide is how equipment stencils a label; regular set tight
-     is how a title is set. */
-  --name-weight: var(--font-regular);
-  --name-tracking: var(--tracking-wide);
+  /* The name keeps 01's stencilled cut, semibold set wide, while the
+     tagline below it sheds the weight. */
+  --name-weight: var(--font-semibold);
+  --name-tracking: var(--tracking-wider);
   --tagline-weight: var(--font-regular);
   --tagline-tracking: var(--tracking-wider);
   --tagline-color: var(--color-hud-dim);
@@ -885,6 +1158,81 @@ span.scene__menu-item {
     rgba(0, 0, 0, 0) 40%,
     rgba(0, 0, 0, 0.3) 100%
   );
+  --focus-display: block;
+  --reticle-display: none;
+  --lowered-display: none;
+  --tagline-display: block;
+}
+
+/*
+  Version 03 — the spec sheet. It drew format badges and exposure readouts
+  along the bottom edge; those were retired, so 03 currently draws exactly
+  as 02. Kept as the base 04 is written against.
+*/
+.scene[data-version='03'] {
+  --scene-inset-x: var(--space-5);
+  --scene-inset-y: var(--space-5);
+
+  --color-hud: #f7f4f0;
+  --color-hud-dim: rgba(247, 244, 240, 0.62);
+  --color-hud-line: rgba(247, 244, 240, 0.58);
+  --color-hud-veil: rgba(247, 244, 240, 0.18);
+  --color-hud-rec: #ff6b5a;
+  --filter-hud: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.42));
+
+  --name-weight: var(--font-semibold);
+  --name-tracking: var(--tracking-wider);
+  --tagline-weight: var(--font-regular);
+  --tagline-tracking: var(--tracking-wider);
+  --tagline-color: var(--color-hud-dim);
+
+  --rec-animation: scene-rec-pulse 3.2s ease-in-out infinite;
+  --corner-radius: var(--radius-lg);
+  --scrim-fill: radial-gradient(
+    ellipse 78% 68% at 50% 46%,
+    rgba(0, 0, 0, 0) 40%,
+    rgba(0, 0, 0, 0.3) 100%
+  );
+  --focus-display: block;
+  --reticle-display: none;
+  --lowered-display: none;
+  --tagline-display: block;
+}
+
+/*
+  Version 04 — the AF reticle. 03 with the focus frame swapped for a video
+  camera's AF reticle, and the tagline dropped from under the name to sit
+  over the subject above it. Every value below matches 03 except the
+  display knobs.
+*/
+.scene[data-version='04'] {
+  --scene-inset-x: var(--space-5);
+  --scene-inset-y: var(--space-5);
+
+  --color-hud: #f7f4f0;
+  --color-hud-dim: rgba(247, 244, 240, 0.62);
+  --color-hud-line: rgba(247, 244, 240, 0.58);
+  --color-hud-veil: rgba(247, 244, 240, 0.18);
+  --color-hud-rec: #ff6b5a;
+  --filter-hud: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.42));
+
+  --name-weight: var(--font-semibold);
+  --name-tracking: var(--tracking-wider);
+  --tagline-weight: var(--font-regular);
+  --tagline-tracking: var(--tracking-wider);
+  --tagline-color: var(--color-hud-dim);
+
+  --rec-animation: scene-rec-pulse 3.2s ease-in-out infinite;
+  --corner-radius: var(--radius-lg);
+  --scrim-fill: radial-gradient(
+    ellipse 78% 68% at 50% 46%,
+    rgba(0, 0, 0, 0) 40%,
+    rgba(0, 0, 0, 0.3) 100%
+  );
+  --focus-display: none;
+  --reticle-display: flex;
+  --lowered-display: block;
+  --tagline-display: none;
 }
 
 @keyframes scene-rec-pulse {
@@ -905,14 +1253,26 @@ span.scene__menu-item {
   }
 
   .scene[data-version='02'] {
-    --scene-inset-x: var(--space-9);
-    --scene-inset-y: var(--space-8);
+    --scene-inset-x: var(--space-6);
+    --scene-inset-y: var(--space-5);
+  }
+
+  .scene[data-version='03'] {
+    --scene-inset-x: var(--space-6);
+    --scene-inset-y: var(--space-5);
+  }
+
+  .scene[data-version='04'] {
+    --scene-inset-x: var(--space-6);
+    --scene-inset-y: var(--space-5);
   }
 }
 
 @media (max-width: 720px) {
   .scene[data-version='01'],
-  .scene[data-version='02'] {
+  .scene[data-version='02'],
+  .scene[data-version='03'],
+  .scene[data-version='04'] {
     --scene-inset-x: var(--space-4);
     --scene-inset-y: var(--space-4);
   }

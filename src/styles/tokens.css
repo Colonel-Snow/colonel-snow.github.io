@@ -102,6 +102,13 @@
   --color-map-grid: rgba(255, 255, 255, 0.7);
 
   --shadow-hud: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.35);
+  /* The same halo as --shadow-hud, as a filter. Needed for SVG fills and for
+     boxes with transparent borders, where text-shadow does not reach and
+     box-shadow would cast from edges that aren't drawn. Keep the two in step:
+     drop-shadow() takes one shadow per function, so it can't reuse the list
+     above. */
+  --filter-hud: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5))
+    drop-shadow(0 0 2px rgba(0, 0, 0, 0.35));
 
   /* Floating chrome that must stay legible over both the photo and a
      light page, so it carries its own dark backing rather than a token. */

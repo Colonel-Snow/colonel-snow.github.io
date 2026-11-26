@@ -1,0 +1,93 @@
+/*
+  Viewfinder menu — a component: a stack of page items. It draws in the HUD
+  ink of the surface it is placed on and sets no colors of its own. It also
+  never positions itself; the page does that through the className it
+  passes in.
+
+  Public knob:
+    --viewfinder-menu-step  distance between item centres
+
+  Items sit in fixed-height rows rather than a gap, so the active item's
+  heavier weight can't shift its neighbours.
+*/
+
+.viewfinder-menu {
+  --_step: var(--viewfinder-menu-step, var(--space-8));
+}
+
+.viewfinder-menu__list {
+  display: grid;
+  grid-auto-rows: var(--_step);
+  align-items: center;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  /* Body leading would pad each line box and push the text off the centre
+     of its row. */
+  line-height: var(--leading-tight);
+  text-transform: uppercase;
+}
+
+.viewfinder-menu__item {
+  display: block;
+  padding: 0;
+  font-family: inherit;
+  text-transform: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  letter-spacing: var(--tracking-wider);
+  color: var(--color-hud-dim);
+  transition: color 0.2s ease, translate 0.2s ease;
+}
+
+/* Nudged right on hover, so the item leans out of the stack into the frame. */
+.viewfinder-menu__item:hover {
+  color: var(--color-hud);
+  translate: var(--space-2) 0;
+}
+
+.viewfinder-menu__item:focus-visible {
+  outline: var(--border-thick) solid var(--color-hud);
+  outline-offset: var(--space-1);
+}
+
+/* `Play` has no destination yet, so it is a label, not a control. */
+span.viewfinder-menu__item {
+  cursor: default;
+}
+
+/* One step up from the rest, not a headline: the weight and full ink do
+   most of the work of marking the current page. */
+.viewfinder-menu__item[data-active='true'] {
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  color: var(--color-hud);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewfinder-menu__item {
+    transition: none;
+  }
+
+  .viewfinder-menu__item:hover {
+    translate: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .viewfinder-menu {
+    --_step: var(--viewfinder-menu-step, var(--space-7));
+  }
+
+  .viewfinder-menu[data-phone-layout='row'] .viewfinder-menu__list {
+    grid-auto-flow: column;
+    grid-auto-rows: auto;
+    align-items: baseline;
+    gap: var(--space-5);
+  }
+}

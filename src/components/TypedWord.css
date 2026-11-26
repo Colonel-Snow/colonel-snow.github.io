@@ -1,0 +1,9 @@
+/*
+  Typed word — an atom. Takes its type and color from wherever it sits.
+*/
+
+.typed-word {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}

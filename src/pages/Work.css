@@ -1,152 +1,345 @@
 /*
-  Featured projects. A light content page that keeps a little of the
-  viewfinder's language — mono readouts, frame corners, numbered shots —
-  without committing to the full camera treatment Home uses.
+  Work & Projects. One screen, two layers: Home's viewfinder overlay on top,
+  and the work inside the space it leaves — a reel of project cards that
+  scrolls sideways, and a row of stills below.
+
+  The overlay is Home's version 02, not a lookalike of it. The menu is the
+  shared ViewfinderMenu component; the rest of the geometry (insets, bracket
+  and corner sizes, where the menu sits) mirrors the .scene__ rules in
+  Home.css, so moving between the two pages the chrome stays put and only
+  the contents change. If Home's frame moves, move this with it.
+
+  The page sets its own palette inside the block, the way Gallery does, so it
+  stays dark regardless of prefers-color-scheme. The HUD tokens take Home
+  version 02's values; the page tokens are derived from them.
 */
 
 .work {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: var(--space-10) var(--space-5) var(--space-10);
-}
+  /* Home version 02's chrome, verbatim. */
+  --work-inset-x: var(--space-5);
+  --work-inset-y: var(--space-5);
+  --corner-radius: var(--radius-lg);
+  --color-hud: #f7f4f0;
+  --color-hud-dim: rgba(247, 244, 240, 0.62);
+  --color-hud-line: rgba(247, 244, 240, 0.58);
+  --color-hud-veil: rgba(247, 244, 240, 0.18);
 
-.work__intro {
-  margin-bottom: var(--space-9);
-}
+  --color-bg: #1b130f;
+  --color-text: var(--color-hud);
+  --color-text-muted: var(--color-hud-dim);
+  --color-border: var(--color-hud-line);
 
-.work__intro-body {
-  margin-top: var(--space-4);
-  max-width: 48ch;
-  font-size: var(--text-md);
-  line-height: var(--leading-relaxed);
-  color: var(--color-text-muted);
-}
+  /*
+    How far the content stands in from the overlay: clear of the title
+    bracket at the top, of the menu at the left, and of the corner rules
+    at the right and foot.
+  */
+  --work-content-top: calc(var(--work-inset-y) + var(--space-9));
+  --work-content-left: calc(var(--work-inset-x) + var(--space-10));
+  --work-content-right: calc(var(--work-inset-x) + var(--space-5));
+  --work-content-bottom: calc(var(--work-inset-y) + var(--space-5));
 
-.work__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.work__item {
-  display: grid;
-  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
-  padding-top: var(--space-8);
-  border-top: var(--border-thin) solid var(--color-border);
-}
-
-.work__item:first-child {
-  padding-top: 0;
-  border-top: none;
-}
-
-/* Placeholder plate, bracketed like a frame waiting to be filled. */
-.work__frame {
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 3;
-  background: var(--color-border);
-  border-radius: var(--radius-md);
+  /*
+    One screen, no scroll: the page takes exactly the viewport and the card
+    images absorb whatever height is left. The floor stops a very short
+    window from crushing the images to nothing; below it the page scrolls.
+  */
+  height: 100svh;
+  min-height: 36rem;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
-.work__frame-corner {
+/* ---------------------------------- */
+/* Overlay — mirrors Home's .scene__   */
+/* ---------------------------------- */
+
+.work__hud {
   position: absolute;
-  width: var(--space-5);
-  height: var(--space-5);
-  border: var(--border-thick) solid var(--color-text-muted);
+  inset: 0;
+  z-index: var(--layer-overlay);
+  pointer-events: none;
 }
 
-.work__frame-corner--tl {
-  top: var(--space-3);
-  left: var(--space-3);
+.work__bracket {
+  position: absolute;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-thin) solid var(--color-hud-line);
+}
+
+.work__bracket--tl {
+  top: var(--work-inset-y);
+  left: var(--work-inset-x);
+  border-top-left-radius: var(--corner-radius);
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
 
-.work__frame-corner--tr {
-  top: var(--space-3);
-  right: var(--space-3);
+/* An empty turn of the frame, as on Home. */
+.work__bracket--tr {
+  top: var(--work-inset-y);
+  right: var(--work-inset-x);
+  min-width: var(--space-9);
+  min-height: var(--space-7);
+  border-top-right-radius: var(--corner-radius);
   border-left-color: transparent;
   border-bottom-color: transparent;
-}
-
-.work__frame-corner--bl {
-  bottom: var(--space-3);
-  left: var(--space-3);
-  border-right-color: transparent;
-  border-top-color: transparent;
-}
-
-.work__frame-corner--br {
-  bottom: var(--space-3);
-  right: var(--space-3);
-  border-left-color: transparent;
-  border-top-color: transparent;
-}
-
-.work__index {
-  font-family: var(--font-mono);
-  font-size: var(--text-3xl);
-  font-weight: var(--font-bold);
-  letter-spacing: var(--tracking-wide);
-  color: var(--color-text-muted);
-}
-
-.work__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 .work__title {
-  margin-top: var(--space-3);
+  font-family: var(--font-display);
   font-size: var(--text-2xl);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-hud);
 }
 
-.work__summary {
-  margin-top: var(--space-3);
-  max-width: 54ch;
-  line-height: var(--leading-relaxed);
-  color: var(--color-text-muted);
+.work__corner {
+  position: absolute;
+  bottom: var(--work-inset-y);
+  width: var(--space-9);
+  height: calc(var(--space-10) + var(--space-7));
+  border: var(--border-thin) solid var(--color-hud-line);
+}
+
+.work__corner--bl {
+  left: var(--work-inset-x);
+  border-right-color: transparent;
+  border-top-color: transparent;
+  border-bottom-left-radius: var(--corner-radius);
+}
+
+.work__corner--br {
+  right: var(--work-inset-x);
+  border-left-color: transparent;
+  border-top-color: transparent;
+  border-bottom-right-radius: var(--corner-radius);
+}
+
+/* Placement only; the menu itself is ViewfinderMenu. Lined up with the
+   frame's corner brackets, as on Home. */
+.work__menu {
+  position: absolute;
+  top: 50%;
+  left: var(--work-inset-x);
+  translate: 0 -50%;
+  pointer-events: auto;
+}
+
+/* ---------------------------------- */
+/* Content                             */
+/* ---------------------------------- */
+
+.work__content {
+  position: absolute;
+  inset: var(--work-content-top) var(--work-content-right)
+    var(--work-content-bottom) var(--work-content-left);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: var(--space-5);
+}
+
+/* ---------------------------------- */
+/* Reel                                */
+/* ---------------------------------- */
+
+.work__reel {
+  display: flex;
+  gap: var(--space-5);
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hud-veil) transparent;
+}
+
+.work__reel:focus-visible {
+  outline: var(--border-thick) solid var(--color-text);
+  outline-offset: var(--space-2);
+}
+
+.work__card {
+  flex: 0 0 64%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scroll-snap-align: start;
+  background: var(--color-bg);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.work__card-image {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: cover;
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+
+.work__card-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.work__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-6);
+  row-gap: var(--space-3);
+}
+
+.work__card-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-regular);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
 }
 
 .work__tags {
-  list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-5) 0 0;
+  gap: var(--space-3);
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 
 .work__tag {
+  min-width: var(--space-9);
   padding: var(--space-1) var(--space-3);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--color-text-muted);
+  background: var(--color-hud-veil);
   border: var(--border-thin) solid var(--color-border);
   border-radius: var(--radius-pill);
 }
 
+.work__card-summary {
+  margin-top: var(--space-4);
+  max-width: 72ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* ---------------------------------- */
+/* Snapshots                           */
+/* ---------------------------------- */
+
+.work__snapshots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--space-5);
+  row-gap: var(--space-3);
+  padding-left: var(--space-9);
+}
+
+.work__snapshot-list {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  /* Subgrid shares the column gap only; rows need their own. */
+  row-gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work__snapshot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 20 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
+/* Captions the row from under its last still. */
+.work__snapshots-title {
+  grid-column: 4;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-regular);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+/* ---------------------------------- */
+/* Breakpoints                         */
+/* ---------------------------------- */
+
+/* Home version 02's desktop insets. */
+@media (min-width: 1024px) {
+  .work {
+    --work-inset-x: var(--space-6);
+    --work-inset-y: var(--space-5);
+  }
+}
+
+/*
+  Phone. Home's insets and hidden foot corners carry over, but the menu
+  can't hold the left midline here — on Home it floats over a photo, here it
+  would sit across the cards — so it lies flat under the title instead.
+*/
 @media (max-width: 720px) {
   .work {
-    padding: var(--space-9) var(--space-5) var(--space-9);
+    --work-inset-x: var(--space-4);
+    --work-inset-y: var(--space-4);
+    --work-content-top: calc(var(--work-inset-y) + var(--space-10));
+    --work-content-left: calc(var(--work-inset-x) + var(--space-4));
+    --work-content-right: calc(var(--work-inset-x) + var(--space-4));
+    --work-content-bottom: var(--work-inset-y);
   }
 
-  .work__item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+  .work__title {
+    font-size: var(--text-lg);
+  }
+
+  .work__corner {
+    display: none;
+  }
+
+  .work__menu {
+    top: calc(var(--work-inset-y) + var(--space-8));
+    left: calc(var(--work-inset-x) + var(--space-4));
+    translate: none;
+  }
+
+  .work__card {
+    flex-basis: 85%;
+  }
+
+  .work__card-head {
+    column-gap: var(--space-4);
+  }
+
+  .work__tags {
+    gap: var(--space-2);
+  }
+
+  .work__tag {
+    min-width: 0;
+    font-size: var(--text-xs);
+  }
+
+  .work__snapshots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 0;
+  }
+
+  .work__snapshots-title {
+    grid-column: 1 / -1;
   }
 }

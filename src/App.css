@@ -1,28 +1,69 @@
 .app-shell {
+  display: grid;
+  min-height: 100svh;
+}
+
+/* Every page sits in the same grid cell, so an arriving and a leaving page
+   overlap during a transition instead of stacking. */
+.app-page {
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 100svh;
 }
 
 /*
-  Master control — pinned to the bottom-right of the viewport and held on
-  its own layer. `isolation` gives it a private stacking context so nothing
-  a page does can reorder it, and `fixed` keeps it out of page layout.
+  Home and Work as one page: a scroller exactly one screen tall, holding
+  full-screen sections that it snaps between. `scroll-snap-stop` makes one
+  swipe move one section, however hard it is. The scrollbar is hidden
+  because the viewfinder frame is the page's edge; the menus and the card
+  are the visible ways down.
+*/
+.app-sections {
+  height: 100svh;
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.app-sections::-webkit-scrollbar {
+  display: none;
+}
+
+.app-section {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/*
+  Master control — pinned to the top centre of the viewport, clear of the
+  frame's corner controls, and held on its own layer. `isolation` gives it a private stacking context so nothing a page
+  does can reorder it, and `fixed` keeps it out of page layout. It sits
+  inside the frame inset that Home's chrome uses, so on wide viewports it
+  reads as site furniture in the margin rather than part of the viewfinder.
 */
 .site-controls {
   position: fixed;
+  top: var(--space-5);
   left: 50%;
-  bottom: var(--space-5);
   translate: -50% 0;
   z-index: var(--layer-controls);
   isolation: isolate;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-3);
 }
 
+/* Phones have no room at the top centre between the two corners, so the
+   gear drops to the bottom centre, in the gap between the corner cards. */
 @media (max-width: 720px) {
   .site-controls {
+    top: auto;
     bottom: var(--space-4);
     gap: var(--space-2);
   }

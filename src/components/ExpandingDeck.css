@@ -1,0 +1,52 @@
+/*
+  Expanding deck — a component. CSS only describes the two end states;
+  Motion animates between them. Draws in the HUD ink of the surface it is
+  placed on and sets no colors of its own.
+
+  Public knobs:
+    --expanding-deck-height       box height while closed
+    --expanding-deck-open-height  box height while open
+*/
+
+.expanding-deck {
+  --_closed: var(--expanding-deck-height, var(--space-9));
+  --_open: var(--expanding-deck-open-height, calc(var(--space-9) + var(--space-7)));
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-1);
+  height: var(--_closed);
+}
+
+.expanding-deck[data-open='true'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  height: var(--_open);
+}
+
+.expanding-deck__tile {
+  display: block;
+  overflow: hidden;
+  border: var(--border-thin) solid var(--color-hud-line);
+  border-radius: var(--radius-md);
+  background: var(--color-hud-veil);
+  transition: border-color 0.2s ease;
+}
+
+.expanding-deck[data-open='true'] .expanding-deck__tile {
+  border-color: var(--color-hud);
+}
+
+.expanding-deck__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expanding-deck__tile {
+    transition: none;
+  }
+}

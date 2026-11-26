@@ -8,4 +8,4 @@
   every style tweak into a full page reload. Iteration speed is the whole
   point of this file existing, so it would be a poor trade.
 */
-export const VERSIONS = ['01', '02']
+export const VERSIONS = ['01', '02', '03', '04']

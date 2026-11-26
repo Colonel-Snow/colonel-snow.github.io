@@ -1,87 +1,66 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { m } from 'motion/react'
 import sunsetImg from '../assets/hero-scene-2.jpeg'
-import auroraImg from '../assets/hero-aurora.jpg'
 import alaskaMap from '../assets/alaska.png'
-import { type Tab } from '../components/TabNav'
+import stadiumThumb from '../assets/image 12.png'
+import constructConnectThumb from '../assets/image 9.png'
+import uafThumb from '../assets/image 16.png'
+import aiCaringThumb from '../assets/image 15.png'
+import { type Tab } from '../types'
+import TypedWord from '../components/TypedWord'
+import ExpandingDeck from '../components/ExpandingDeck'
+import ViewfinderMenu from '../components/ViewfinderMenu'
 import './Home.css'
 
 /*
-  The two exposures this viewfinder can be set to — the site's light and dark
-  modes. Each carries its own framing: `aspect` must match the file, `anchor`
-  is how far down it the name sits, and `zoom`/`offsetY` place the subject.
-  How the name is spaced and nudged sideways is typography, so it lives in
-  Home.css keyed on the scene's id.
+  The photograph. Its framing: `aspect` must match the file, `anchor` is how
+  far down it the name sits, and `zoom`/`offsetY` place the subject.
   `offsetY` may only pan as far as the zoom's spare height allows, or the
-  photo stops covering the frame — hence the larger zoom on the night scene.
+  photo stops covering the frame. How the name is spaced and nudged sideways
+  is typography, so it lives in Home.css keyed on the scene's id.
 */
-const SCENES = [
-  {
-    id: 'day',
-    label: 'Sunset',
-    src: sunsetImg,
-    aspect: 1215 / 864,
-    anchor: '24.2%',
-    zoom: 1.08,
-    offsetY: '0%',
-    alt: 'A figure in a fishing hat raises a hand to a gull against an orange sunset on the Kenai River.',
-  },
-  {
-    id: 'night',
-    label: 'Aurora',
-    src: auroraImg,
-    aspect: 1200 / 800,
-    anchor: '35%',
-    zoom: 1.3,
-    offsetY: '-9%',
-    alt: 'Three people on a frozen lake raise their arms to a green and violet aurora above a treeline.',
-  },
+const SCENE = {
+  id: 'day',
+  src: sunsetImg,
+  aspect: 1215 / 864,
+  anchor: '24.2%',
+  zoom: 1.08,
+  offsetY: '0%',
+  alt: 'A figure in a fishing hat raises a hand to a gull against an orange sunset on the Kenai River.',
+}
+
+/*
+  Case study thumbnails for the Work card. The first is the cover shown at
+  rest; on hover all four tile two by two, in reading order.
+*/
+const THUMBS = [
+  stadiumThumb, // Mercedes-Benz Stadium
+  constructConnectThumb, // ConstructConnect
+  uafThumb, // UAF
+  aiCaringThumb, // AI CARING
 ]
 
 /*
-  The viewfinder's own menu. Items with a `tab` navigate; `Play` has nowhere
-  to go yet, so it stays a label rather than a button that does nothing.
+  The line under the name. 04 sets it into the top edge of its inner
+  viewport instead, so it is drawn in two places and each version shows one.
 */
-const MENU: { label: string; tab?: Tab }[] = [
-  { label: 'Play' },
-  { label: 'Home', tab: 'home' },
-  { label: 'Work', tab: 'work' },
-]
-
-const EDGES = ['top', 'right', 'bottom', 'left'] as const
-
-function pad(n: number) {
-  return String(n).padStart(2, '0')
-}
-
-function formatElapsed(ms: number) {
-  const totalSeconds = Math.floor(ms / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-}
-
-const LINKEDIN_URL = 'https://www.linkedin.com/in/kernellsnow'
-
-/* Exposure-compensation mark, the way a camera draws it. */
-function ExposureIcon() {
+function Tagline() {
   return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <rect x="2.5" y="2.5" width="19" height="19" rx="2" />
-      <path d="M21 3 3 21" />
-      <path d="M5.5 8h4M7.5 6v4" />
-      <path d="M14.5 16h4" />
-    </svg>
+    <>
+      A designer with 3+ years across <strong>enterprise SaaS</strong>,{' '}
+      <strong>EdTech</strong>, <strong>AI</strong> and <strong>IoT</strong>,
+      making complex systems feel seamless
+    </>
   )
 }
+
+/* What the status light types out in turn: the things on the go right now. */
+const STATUS = ['Studying', 'Researching', 'Designing', 'Teaching']
+
+/* Autofocus points: one inside the metering ring, four around it. */
+const AF_POINTS = ['center', 'top', 'right', 'bottom', 'left'] as const
+
+const LINKEDIN_URL = 'https://www.linkedin.com/in/kernellsnow'
 
 interface LocationCardProps {
   /* The place the pin marks, and the region whose map is shown. */
@@ -113,9 +92,21 @@ function LocationCard({
   focusX = '50%',
   focusY = '50%',
 }: LocationCardProps) {
+  // Open on mouse hover: the box grows and the map pulls back. Held in
+  // state, not :hover, so Motion sees the change and springs it.
+  const [open, setOpen] = useState(false)
+
   return (
-    <div className="scene__card scene__card--bl">
-      <div
+    <div
+      className="scene__card scene__card--bl"
+      data-open={open}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setOpen(true)
+      }}
+      onPointerLeave={() => setOpen(false)}
+    >
+      <m.div
+        layout
         className="scene__map"
         style={
           {
@@ -129,13 +120,21 @@ function LocationCard({
         }
         aria-hidden="true"
       >
-        {/* Pin lives inside the map's own frame so it stays put on the map. */}
-        <span className="scene__map-view">
+        {/*
+          Pin lives inside the map's own frame so it stays put on the map.
+          Every child that would otherwise stretch with the box (the grid,
+          the pin) is a layout element too, so Motion holds its shape.
+        */}
+        <m.span layout className="scene__map-view">
           <span className="scene__map-land" />
-          <span className="scene__map-pin" style={{ left: pinX, top: pinY }} />
-        </span>
-        <span className="scene__map-grid" />
-      </div>
+          <m.span
+            layout
+            className="scene__map-pin"
+            style={{ left: pinX, top: pinY }}
+          />
+        </m.span>
+        <m.span layout className="scene__map-grid" />
+      </m.div>
       <p className="scene__card-labels">
         <span>{place}</span>
         <span>{region}</span>
@@ -144,28 +143,62 @@ function LocationCard({
   )
 }
 
-/* Storage card — the resume lives on it, as far as the camera is concerned. */
-function SdCardIcon() {
+/*
+  The three corner controls are drawn as a digital camera's own menu
+  glyphs: solid silhouettes with details knocked out, no outlines, so they
+  read at a glance at 24px.
+
+  Home: a house with a square window cut out and three speed lines off its
+  side, the way a camera marks its home or auto mode.
+*/
+function HomeIcon() {
   return (
     <svg
       className="scene__icon"
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       aria-hidden="true"
     >
-      <path d="M6.5 3h6l5 5v12a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
-      <path d="M9 6v3M11.5 6v3M14 6.5v2.5" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M8.5 1.2 16.4 8.4V22.5H.6V8.4ZM6 11.6h5v5H6Z"
+      />
+      <path
+        d="M17.6 12.4l5.2 6.4M17.6 16l4 4.9M17.6 19.6l2.4 2.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }
 
 /*
-  LinkedIn's own mark, not a redrawn one — the solid "in" bug, filled with
-  currentColor so it renders as their white-on-transparent version here.
+  Resume: a memory card, clipped at the top-left corner, with its four
+  contacts knocked out of the solid body.
+*/
+function SdCardIcon() {
+  return (
+    <svg
+      className="scene__icon"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M8.6 1H17.5A2.5 2.5 0 0 1 20 3.5v17a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 20.5V5.6ZM8.9 4.6h1.5v3.6H8.9ZM11.4 3.2h1.5v5h-1.5ZM13.9 3.2h1.5v5h-1.5ZM16.4 3.2h1.5v5h-1.5Z"
+      />
+    </svg>
+  )
+}
+
+/*
+  LinkedIn: the round version of the brand mark, a solid disc with "in" cut
+  out of it. Solid with the detail knocked out, like its neighbours.
 */
 function LinkedInIcon() {
   return (
@@ -175,17 +208,73 @@ function LinkedInIcon() {
       fill="currentColor"
       aria-hidden="true"
     >
-      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 0a12 12 0 1 0 0 24a12 12 0 1 0 0-24ZM7.05 5.05a1.55 1.55 0 1 0 0 3.1a1.55 1.55 0 1 0 0-3.1ZM5.55 9.25h3v8.95h-3ZM10.1 9.25h2.9v1.3c.5-.9 1.6-1.6 3.1-1.6 2.6 0 3 1.8 3 4.1v5.15h-3v-4.6c0-1.1-.1-2.3-1.4-2.3s-1.7 1-1.7 2.3v4.6h-2.9Z"
+      />
     </svg>
   )
 }
 
-function Credential({ org }: { org?: string }) {
+/*
+  Work, for the Home dropdown: a stack of frames, the front one solid with
+  its picture knocked out and the two behind reduced to their exposed edges,
+  the way a camera marks its playback roll.
+*/
+function WorkIcon() {
   return (
-    <span className="scene__credential">
-      MS <span className="scene__credential-box">HCI</span>
-      {org ? <span>{org}</span> : null}
-    </span>
+    <svg
+      className="scene__icon"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path fillRule="evenodd" clipRule="evenodd" d="M1 3.5h15v11H1ZM3 5.5v7h11v-7Z" />
+      <path
+        d="M18.6 6.4V17.6H4M21.8 9.6V20.8H7.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="square"
+      />
+    </svg>
+  )
+}
+
+/*
+  About: a raised hand mid-wave, solid, with the gaps between the fingers
+  knocked out and a motion arc either side.
+*/
+function WaveIcon() {
+  return (
+    <svg
+      className="scene__icon"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <g transform="rotate(-24 12 13)">
+        <rect x="7.2" y="10" width="10.6" height="11" rx="4.2" />
+        <rect x="7.2" y="4.2" width="2.3" height="9" rx="1.15" />
+        <rect x="9.9" y="2.4" width="2.3" height="10" rx="1.15" />
+        <rect x="12.6" y="3" width="2.3" height="10" rx="1.15" />
+        <rect x="15.3" y="5.2" width="2.3" height="8" rx="1.15" />
+        <path
+          d="M9.4 17.6 4.9 12.4"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+        />
+      </g>
+      <path
+        d="M2.2 7.6a6 6 0 0 1 2.6-4.4M20.6 17.2a6 6 0 0 1-2.4 4.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
   )
 }
 
@@ -260,43 +349,39 @@ interface HomeProps {
     version means, which is what lets a new one be added in CSS alone.
   */
   version?: string
+  /* Leaves the side menu out, from the gear's checkbox. */
+  menuHidden?: boolean
 }
 
-function Home({ onNavigate, version = '01' }: HomeProps) {
+function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
   const sceneRef = useRef<HTMLElement>(null)
-  const openedOnce = useRef(false)
-  const [startedAt] = useState(() => Date.now())
-  const [now, setNow] = useState(() => Date.now())
-  const [sceneIndex, setSceneIndex] = useState(0)
+  // Whether the Work card's deck is open: on mouse hover or keyboard focus.
+  const [deckOpen, setDeckOpen] = useState(false)
+  // Whether the Home control's dropdown (About, Work) is showing.
+  const [homeMenuOpen, setHomeMenuOpen] = useState(false)
 
-  const scene = SCENES[sceneIndex]
-  const nextScene = SCENES[(sceneIndex + 1) % SCENES.length]
+  const scene = SCENE
 
   useHandheldDrift(sceneRef)
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
-
   /*
-    The iris opens on first paint from the class alone, so the picture is
-    never shown before the blades close over it. Changing exposure has to
-    re-run that same animation, and an element that has already finished one
-    will not replay it just because the class is set again — the class comes
-    off, a reflow is forced to flush the removal, and it goes back on.
+    Work is the next section down. As soon as this one starts scrolling
+    away, the Work card's deck opens, so the projects are already spread
+    out as their section slides up into view.
   */
+  const [scrollingAway, setScrollingAway] = useState(false)
   useEffect(() => {
-    if (!openedOnce.current) {
-      openedOnce.current = true
-      return
-    }
     const node = sceneRef.current
     if (!node) return
-    node.classList.remove('scene--iris')
-    void node.offsetWidth
-    node.classList.add('scene--iris')
-  }, [sceneIndex])
+    const observer = new IntersectionObserver(
+      ([entry]) => setScrollingAway(entry.intersectionRatio < 0.97),
+      { threshold: [0, 0.97] },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  /* The iris opens on first paint from the class alone, so the picture is
+     never shown before the blades close over it. */
 
   return (
     <section
@@ -327,83 +412,142 @@ function Home({ onNavigate, version = '01' }: HomeProps) {
             <span>Kernell</span>
             <span>Snow</span>
           </h1>
-          <p className="scene__tagline">I am a product designer</p>
+          <p className="scene__tagline">
+            <Tagline />
+          </p>
         </header>
       </div>
 
+      {/* A patch of screen texture that trails the pointer. */}
+      <div className="scene__glass" aria-hidden="true" />
+
       <div className="scene__hud">
         <div className="scene__bracket scene__bracket--tl">
-          <p className="scene__rec">
-            <span className="scene__rec-dot" aria-hidden="true" />
-            Rec
-          </p>
-          <p className="scene__timecode">{formatElapsed(now - startedAt)}</p>
+          <div className="scene__status">
+            <p className="scene__rec">
+              <span className="scene__rec-dot" aria-hidden="true" />
+              <TypedWord words={STATUS} suffix="..." />
+            </p>
+          </div>
         </div>
 
         <div className="scene__bracket scene__bracket--tr">
-          <a
-            className="scene__tool"
-            href={LINKEDIN_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="LinkedIn profile (opens in a new tab)"
-          >
-            <LinkedInIcon />
-          </a>
-          <button
-            type="button"
-            className="scene__tool"
-            onClick={() => onNavigate('resume')}
-            aria-label="Open resume"
-          >
-            <SdCardIcon />
-          </button>
-          <button
-            type="button"
-            className="scene__tool scene__tool--exposure"
-            onClick={() =>
-              setSceneIndex((current) => (current + 1) % SCENES.length)
-            }
-            aria-label={`Change exposure to ${nextScene.label}`}
-          >
-            <ExposureIcon />
-          </button>
+          {/*
+            Each control is its glyph plus a label folded away beside it. On
+            hover or keyboard focus the label unfolds, and since the row is
+            anchored to the right edge, the glyph slides over to make room.
+          */}
+          <div className="scene__tools">
+            {/*
+              Home opens a dropdown of the pages under it rather than
+              navigating, since this is already the home page. Pointer hover
+              opens it, a click or Enter toggles it, Escape or leaving
+              closes it.
+            */}
+            <div
+              className="scene__tool-group"
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'touch') setHomeMenuOpen(true)
+              }}
+              onPointerLeave={() => setHomeMenuOpen(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setHomeMenuOpen(false)
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setHomeMenuOpen(false)
+                }
+              }}
+            >
+              <button
+                type="button"
+                className="scene__tool"
+                onClick={() => setHomeMenuOpen((current) => !current)}
+                aria-expanded={homeMenuOpen}
+                aria-controls="scene-home-menu"
+                data-open={homeMenuOpen}
+              >
+                <HomeIcon />
+                <span className="scene__tool-label">
+                  <span>Home</span>
+                </span>
+              </button>
+              <ul
+                id="scene-home-menu"
+                className="scene__dropdown"
+                data-open={homeMenuOpen}
+              >
+                {/* No About page yet, so it is a label, like Play. */}
+                <li>
+                  <span className="scene__dropdown-item" aria-disabled="true">
+                    <WaveIcon />
+                    About
+                  </span>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="scene__dropdown-item"
+                    onClick={() => onNavigate('work')}
+                    tabIndex={homeMenuOpen ? 0 : -1}
+                  >
+                    <WorkIcon />
+                    Work
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <button
+              type="button"
+              className="scene__tool"
+              onClick={() => onNavigate('resume')}
+              aria-label="Open resume"
+            >
+              <SdCardIcon />
+              <span className="scene__tool-label">
+                <span>Resume</span>
+              </span>
+            </button>
+            <a
+              className="scene__tool"
+              href={LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn profile (opens in a new tab)"
+            >
+              <LinkedInIcon />
+              <span className="scene__tool-label">
+                <span>LinkedIn</span>
+              </span>
+            </a>
+          </div>
         </div>
 
-        <span className="scene__rule scene__rule--right" aria-hidden="true" />
+        {/* The AF reticle that 04 draws in place of the focus frame. */}
+        <div className="scene__reticle" aria-hidden="true">
+          <span className="scene__reticle-arc scene__reticle-arc--left" />
+          <span className="scene__reticle-box" />
+          <span className="scene__reticle-arc scene__reticle-arc--right" />
+        </div>
+
+        {/* 04 also sets the tagline lower, over the subject. */}
+        <p className="scene__lowered-tagline">
+          <Tagline />
+        </p>
 
         <div className="scene__frame" aria-hidden="true">
-          {EDGES.map((edge) => (
-            <span
-              key={edge}
-              className={`scene__frame-tick scene__frame-tick--${edge}`}
-            />
+          {AF_POINTS.map((point) => (
+            <span key={point} className={`scene__af scene__af--${point}`} />
           ))}
         </div>
 
-        <nav className="scene__menu" aria-label="Viewfinder">
-          <ul className="scene__menu-list">
-            {MENU.map(({ label, tab }) => (
-              <li key={label}>
-                {tab ? (
-                  <button
-                    type="button"
-                    className="scene__menu-item"
-                    data-active={tab === 'home'}
-                    aria-current={tab === 'home' ? 'page' : undefined}
-                    onClick={() => onNavigate(tab)}
-                  >
-                    {label}
-                  </button>
-                ) : (
-                  <span className="scene__menu-item" aria-hidden="true">
-                    {label}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </nav>
+
+        <ViewfinderMenu
+          className="scene__menu"
+          active="home"
+          onNavigate={onNavigate}
+          hidden={menuHidden}
+        />
 
         <span className="scene__corner scene__corner--bl" aria-hidden="true" />
         <span className="scene__corner scene__corner--br" aria-hidden="true" />
@@ -421,20 +565,21 @@ function Home({ onNavigate, version = '01' }: HomeProps) {
           focusY="66%"
         />
 
-        <p className="scene__meta">
-          <span>Product designer</span>
-          <Credential org="@Gatech" />
-          <span>AI researcher</span>
-        </p>
-
         <button
           type="button"
           className="scene__card scene__card--br scene__card--button"
           onClick={() => onNavigate('work')}
+          onPointerEnter={(event) => {
+            // A tap would open it only to navigate away; hover is the cue.
+            if (event.pointerType !== 'touch') setDeckOpen(true)
+          }}
+          onPointerLeave={() => setDeckOpen(false)}
+          onFocus={() => setDeckOpen(true)}
+          onBlur={() => setDeckOpen(false)}
         >
-          <span
-            className="scene__thumb scene__thumb--filled"
-            aria-hidden="true"
+          <ExpandingDeck
+            images={THUMBS}
+            open={deckOpen || scrollingAway}
           />
           <span className="scene__card-labels">
             <span>Work &amp;</span>

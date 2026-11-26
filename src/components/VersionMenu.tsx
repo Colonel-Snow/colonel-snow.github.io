@@ -1,22 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
-import './TabNav.css'
+import { AnimatePresence, m } from 'motion/react'
+import './VersionMenu.css'
 
-export type Tab = 'home' | 'work' | 'foundations' | 'gallery' | 'resume'
-
-interface TabNavProps {
-  active: Tab
-  onChange: (tab: Tab) => void
+interface VersionMenuProps {
+  /* The cuts the page on screen has, in the order the page lists them. */
+  versions: string[]
+  active: string
+  onChange: (version: string) => void
+  /* The version this page opens on, and whether that is this browser's
+     own choice rather than the site's. */
+  defaultVersion: string
+  hasStoredDefault: boolean
+  /* Store a version as this browser's default, or null to clear it. */
+  onDefaultChange: (version: string | null) => void
+  /* Whether the side menu is hidden, and the way to change it. */
+  menuHidden: boolean
+  onMenuHiddenChange: (hidden: boolean) => void
 }
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'work', label: 'Work' },
-  { id: 'foundations', label: 'Typography & Components' },
-  { id: 'gallery', label: 'Gallery' },
-  { id: 'resume', label: 'Resume' },
-]
+/*
+  The gear: switches between versions of the page being looked at, and
+  nothing else. It is deliberately not a page nav — that is the viewfinder
+  menu inside Home. App only mounts this when the current page actually has
+  more than one cut, so it is absent rather than empty everywhere else.
+*/
+function VersionMenu({
+  versions,
+  active,
+  onChange,
+  defaultVersion,
+  hasStoredDefault,
+  onDefaultChange,
+  menuHidden,
+  onMenuHiddenChange,
+}: VersionMenuProps) {
+  const isDefault = active === defaultVersion
 
-function TabNav({ active, onChange }: TabNavProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -40,17 +59,17 @@ function TabNav({ active, onChange }: TabNavProps) {
   }, [open])
 
   return (
-    <div className="tab-nav" ref={rootRef}>
+    <div className="version-menu" ref={rootRef}>
       <button
         type="button"
-        className="tab-nav__toggle"
-        aria-label={open ? 'Close site menu' : 'Open site menu'}
+        className="version-menu__toggle"
+        aria-label={open ? 'Close version menu' : 'Open version menu'}
         aria-expanded={open}
-        aria-controls="tab-nav-panel"
+        aria-controls="version-menu-panel"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <svg
-          className="tab-nav__gear"
+          className="version-menu__gear"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -64,32 +83,69 @@ function TabNav({ active, onChange }: TabNavProps) {
         </svg>
       </button>
 
-      <nav
-        id="tab-nav-panel"
-        className="tab-nav__panel"
-        aria-label="Site sections"
-        hidden={!open}
-      >
-        <ul className="tab-nav__list">
-          {TABS.map((tab) => (
-            <li key={tab.id}>
-              <button
-                type="button"
-                className="tab-nav__button"
-                data-active={tab.id === active}
-                onClick={() => {
-                  onChange(tab.id)
-                  setOpen(false)
-                }}
-              >
-                {tab.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/*
+        Mounted only while open, so it can animate out as well as in. The
+        8px drop is the --space-2 step; Motion needs it as a number.
+      */}
+      <AnimatePresence>
+        {open && (
+          <m.nav
+            id="version-menu-panel"
+            className="version-menu__panel"
+            aria-label="Page versions"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+          >
+            <ul className="version-menu__list">
+              {versions.map((version) => (
+                <li key={version}>
+                  <button
+                    type="button"
+                    className="version-menu__button"
+                    data-active={version === active}
+                    aria-current={version === active ? 'true' : undefined}
+                    onClick={() => {
+                      onChange(version)
+                      setOpen(false)
+                    }}
+                  >
+                    Version {version}
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {/*
+              Opens this browser on the version on screen. Unchecking clears
+              the choice and falls back to the site's default, so the box
+              can't be unchecked while showing the site default itself.
+            */}
+            <label className="version-menu__default">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                disabled={isDefault && !hasStoredDefault}
+                onChange={(event) =>
+                  onDefaultChange(event.target.checked ? active : null)
+                }
+              />
+              Open on {active} by default
+            </label>
+            <label className="version-menu__default">
+              <input
+                type="checkbox"
+                checked={menuHidden}
+                onChange={(event) => onMenuHiddenChange(event.target.checked)}
+              />
+              Hide side menu
+            </label>
+          </m.nav>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
-export default TabNav
+export default VersionMenu

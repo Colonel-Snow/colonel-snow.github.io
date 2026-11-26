@@ -4,11 +4,11 @@
   its own dark backing rather than sitting on --color-bg.
 */
 
-.tab-nav {
+.version-menu {
   position: relative;
 }
 
-.tab-nav__toggle {
+.version-menu__toggle {
   display: grid;
   place-items: center;
   width: var(--space-6);
@@ -25,69 +25,63 @@
 }
 
 /* Stays faint until it is wanted. */
-.tab-nav__toggle:hover,
-.tab-nav__toggle:focus-visible,
-.tab-nav__toggle[aria-expanded='true'] {
+.version-menu__toggle:hover,
+.version-menu__toggle:focus-visible,
+.version-menu__toggle[aria-expanded='true'] {
   opacity: 1;
   background: var(--color-chrome-hover);
 }
 
-.tab-nav__toggle:hover {
+.version-menu__toggle:hover {
   scale: 1.1;
 }
 
-.tab-nav__toggle:active {
+.version-menu__toggle:active {
   scale: 1;
 }
 
-.tab-nav__toggle:focus-visible {
+.version-menu__toggle:focus-visible {
   outline: var(--border-thick) solid var(--color-hud);
   outline-offset: var(--space-1);
 }
 
-.tab-nav__gear {
+.version-menu__gear {
   width: var(--space-4);
   height: var(--space-4);
   transition: rotate 0.4s ease;
 }
 
-.tab-nav__toggle:hover .tab-nav__gear,
-.tab-nav__toggle[aria-expanded='true'] .tab-nav__gear {
+.version-menu__toggle:hover .version-menu__gear,
+.version-menu__toggle[aria-expanded='true'] .version-menu__gear {
   rotate: 90deg;
 }
 
 /* Panel */
 
-.tab-nav__panel {
+.version-menu__panel {
   position: absolute;
+  /* Centred under the gear, which sits at the top centre of the screen. */
   left: 50%;
-  bottom: calc(100% + var(--space-3));
   translate: -50% 0;
+  top: calc(100% + var(--space-3));
   background: var(--color-chrome);
-  animation: tab-nav-rise 0.18s ease-out;
   border: var(--border-thin) solid var(--color-chrome-border);
   border-radius: var(--radius-lg);
   backdrop-filter: blur(var(--blur-chrome));
   box-shadow: var(--shadow-chrome);
 }
 
-.tab-nav__panel[hidden] {
-  display: none;
-}
-
-@keyframes tab-nav-rise {
-  from {
-    opacity: 0;
-    translate: -50% var(--space-2);
-  }
-
-  to {
-    opacity: 1;
-    translate: -50% 0;
+/* Opens downward from the gear; its drop in and out is animated by Motion
+   in VersionMenu.tsx. On phones the gear sits at the bottom, so it opens
+   upward instead. */
+@media (max-width: 720px) {
+  .version-menu__panel {
+    top: auto;
+    bottom: calc(100% + var(--space-3));
   }
 }
 
-.tab-nav__list {
+.version-menu__list {
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -96,7 +90,7 @@
   gap: var(--space-1);
 }
 
-.tab-nav__button {
+.version-menu__button {
   position: relative;
   width: 100%;
   font-family: var(--font-display);
@@ -116,31 +110,63 @@
   transition: color 0.2s ease, background 0.2s ease, scale 0.2s ease;
 }
 
-.tab-nav__button:hover {
+.version-menu__button:hover {
   color: var(--color-hud);
   background: var(--color-hud-veil);
   scale: 1.05;
 }
 
-.tab-nav__button:focus-visible {
+.version-menu__button:focus-visible {
   outline: var(--border-thick) solid var(--color-hud);
   outline-offset: calc(var(--border-thick) * -1);
 }
 
-.tab-nav__button[data-active='true'] {
+.version-menu__button[data-active='true'] {
   color: var(--color-hud);
   font-weight: var(--font-bold);
   background: var(--color-hud-veil);
 }
 
+/* Sits under the list, set off by a hairline, in the panel's quieter voice. */
+.version-menu__default {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: var(--border-thin) solid var(--color-chrome-border);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-hud-dim);
+  cursor: pointer;
+}
+
+.version-menu__default input {
+  margin: 0;
+  accent-color: var(--color-hud);
+  cursor: inherit;
+}
+
+.version-menu__default:has(input:disabled) {
+  cursor: default;
+}
+
+.version-menu__default:has(input:checked) {
+  color: var(--color-hud);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tab-nav__gear,
-  .tab-nav__toggle,
-  .tab-nav__button {
+  .version-menu__gear,
+  .version-menu__toggle,
+  .version-menu__button {
     transition: none;
   }
 
-  .tab-nav__panel {
+  .version-menu__panel {
     animation: none;
   }
 }
