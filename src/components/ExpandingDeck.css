@@ -9,6 +9,7 @@
 */
 
 .expanding-deck {
+  position: relative;
   --_closed: var(--expanding-deck-height, var(--space-9));
   --_open: var(--expanding-deck-open-height, calc(var(--space-9) + var(--space-7)));
 
@@ -36,6 +37,15 @@
 
 .expanding-deck[data-open='true'] .expanding-deck__tile {
   border-color: var(--color-hud);
+}
+
+/* Invisible boxes over the closed deck, standing in for the hidden tiles
+   while they launch from it. */
+.expanding-deck__stand-in {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .expanding-deck__tile img {

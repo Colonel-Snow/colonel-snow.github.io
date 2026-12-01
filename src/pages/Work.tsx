@@ -2,7 +2,16 @@ import stadiumImg from '../assets/image 12.png'
 import constructConnectImg from '../assets/image 9.png'
 import uafImg from '../assets/image 16.png'
 import aiCaringImg from '../assets/image 15.png'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { m } from 'motion/react'
 import ViewfinderMenu from '../components/ViewfinderMenu'
+import NavTools from '../components/NavTools'
+import { SPRING } from '../components/motionConfig'
+import {
+  ARRIVAL_MS,
+  CARD_STAGGER,
+  workTileLayoutId,
+} from '../workTransition'
 import { type Tab } from '../types'
 import './Work.css'
 
@@ -16,8 +25,8 @@ interface Project {
 
 /*
   The reel, in the same order and with the same images as the deck on
-  Home's Work card, which opens as Home scrolls away to reveal this
-  section. Titles are real; summaries and tags are slots waiting for copy. Each project will open
+  Home's Work card: opening this view, each thumbnail grows into the card
+  at its position, so the two lists must stay in step. Titles are real; summaries and tags are slots waiting for copy. Each project will open
   a case study, but nothing links yet — the cards are layout only.
 */
 const PROJECTS: Project[] = [
@@ -50,20 +59,10 @@ const PROJECTS: Project[] = [
     title: 'AI CARING',
     image: aiCaringImg,
     summary:
-      'A shorter entry works here. Keep the strongest work at the front of the reel.',
+      'A shorter entry works here. Keep the strongest work first.',
     tags: ['Role', 'Year', 'Tools'],
   },
 ]
-
-/*
-  Stills along the bottom of the frame. They reuse the project images for
-  now; swap in process shots, sketches or details as they exist.
-*/
-const SNAPSHOTS = PROJECTS.map(({ id, image, title }) => ({
-  id,
-  src: image,
-  alt: title,
-}))
 
 interface WorkProps {
   onNavigate: (tab: Tab) => void
@@ -72,8 +71,19 @@ interface WorkProps {
 }
 
 function Work({ onNavigate, menuHidden = false }: WorkProps) {
+  // True while the thumbnails are still flying in from Home's deck.
+  const [arriving, setArriving] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setArriving(false), ARRIVAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   return (
-    <main className="work">
+    <main
+      className="work"
+      data-arriving={arriving}
+      data-menu-hidden={menuHidden}
+    >
 
       {/*
         The overlay is Home's, drawn at Home's version 02 insets: brackets
@@ -84,7 +94,13 @@ function Work({ onNavigate, menuHidden = false }: WorkProps) {
         <div className="work__bracket work__bracket--tl">
           <h1 className="work__title">Work &amp; Projects</h1>
         </div>
-        <span className="work__bracket work__bracket--tr" aria-hidden="true" />
+        <div className="work__bracket work__bracket--tr">
+          <NavTools
+            className="work__tools"
+            active="work"
+            onNavigate={onNavigate}
+          />
+        </div>
 
         <ViewfinderMenu
           className="work__menu"
@@ -100,14 +116,30 @@ function Work({ onNavigate, menuHidden = false }: WorkProps) {
 
       <div className="work__content">
         {/*
-          A horizontal strip that snaps card by card. The next card is left
-          cut off by the frame on purpose — it's the cue that the reel scrolls.
-          Focusable so keyboard users can scroll it with the arrow keys.
+          All four projects on one screen, two by two, the same arrangement
+          as the deck on Home's Work card that they grow out of.
         */}
-        <ol className="work__reel" aria-label="Featured projects" tabIndex={0}>
-          {PROJECTS.map((project) => (
-            <li key={project.id} className="work__card">
-              <img className="work__card-image" src={project.image} alt="" />
+        <ol className="work__reel" aria-label="Featured projects">
+          {PROJECTS.map((project, index) => (
+            <li
+              key={project.id}
+              className="work__card"
+              style={{ '--i': index } as CSSProperties}
+            >
+              {/*
+                Grows out of the Work card on Home and shrinks back into it.
+                Solid the whole way (no crossfade with what it grows from,
+                which is invisible for every card but the first), and each
+                sets off a beat after the one before.
+              */}
+              <m.img
+                layoutId={workTileLayoutId(index)}
+                layoutCrossfade={false}
+                transition={{ ...SPRING, delay: index * CARD_STAGGER }}
+                className="work__card-image"
+                src={project.image}
+                alt=""
+              />
               <div className="work__card-body">
                 <div className="work__card-head">
                   <h2 className="work__card-title">{project.title}</h2>
@@ -125,18 +157,6 @@ function Work({ onNavigate, menuHidden = false }: WorkProps) {
           ))}
         </ol>
 
-        <section className="work__snapshots" aria-labelledby="work-snapshots">
-          <ul className="work__snapshot-list">
-            {SNAPSHOTS.map((shot) => (
-              <li key={shot.id} className="work__snapshot">
-                <img src={shot.src} alt={shot.alt} />
-              </li>
-            ))}
-          </ul>
-          <h2 id="work-snapshots" className="work__snapshots-title">
-            Snapshots
-          </h2>
-        </section>
       </div>
     </main>
   )

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import MotionRoot from './components/MotionRoot'
 import VersionMenu from './components/VersionMenu'
-import { useSectionWheel } from './components/useSectionWheel'
+import { useSwipeIntent } from './components/useSwipeIntent'
+import { RETURN_MS } from './workTransition'
 import { type Tab } from './types'
 import {
   SITE_DEFAULT_VERSION,
@@ -30,13 +31,11 @@ const PAGE_VERSIONS: Partial<Record<Tab, string[]>> = {
 }
 
 /*
-  Home and Work aren't swapped like the other pages: they are two
-  full-screen sections of one page, stacked and snapping, so the visitor
-  scrolls from one to the other. Navigating to either scrolls to it, and
-  `tab` follows whichever is on screen.
+  Home and Work aren't swapped like the other pages. Home stays mounted, and
+  Work is laid over it, so moving between them never reloads Home: the
+  gesture opens the Work card's deck in place, then Work grows out of it.
 */
-const SECTIONS: Tab[] = ['home', 'work']
-const isSection = (tab: Tab) => SECTIONS.includes(tab)
+const isHomeOrWork = (tab: Tab) => tab === 'home' || tab === 'work'
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -77,49 +76,70 @@ function App() {
     })
   }
 
-  const scrollerRef = useRef<HTMLDivElement>(null)
-  const sectionRefs = useRef<Partial<Record<Tab, HTMLDivElement | null>>>({})
-  // A section to scroll to once the sections have mounted, when navigating
-  // to one from a page that isn't a section (e.g. Resume to Work).
-  const pendingSection = useRef<Tab | null>(null)
+  // Whether Home's deck is set up for the hand-off to or from Work.
+  const [deckLaunching, setDeckLaunching] = useState(false)
+  // True while a hand-off is under way, so a second gesture can't stack.
+  const handingOff = useRef(false)
+  const handOffTimer = useRef(0)
+  const handOffFrame = useRef(0)
+  useEffect(
+    () => () => {
+      window.clearTimeout(handOffTimer.current)
+      cancelAnimationFrame(handOffFrame.current)
+    },
+    [],
+  )
 
   function navigate(next: Tab) {
-    if (isSection(next) && isSection(tab)) {
-      sectionRefs.current[next]?.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    if (handingOff.current || next === tab) return
+    window.clearTimeout(handOffTimer.current)
+
+    // Home to Work: straight into the expansion, with no stop to open the
+    // deck (that is the hover's). The deck sets up a launch point on the
+    // card for every thumbnail, and on the next frame, once those are on
+    // the page to measure, Work appears and each grows into its card.
+    if (tab === 'home' && next === 'work') {
+      setDeckLaunching(true)
+      handingOff.current = true
+      handOffFrame.current = requestAnimationFrame(() => {
+        handOffFrame.current = requestAnimationFrame(() => {
+          handingOff.current = false
+          setTab('work')
+        })
       })
       return
     }
-    if (isSection(next)) pendingSection.current = next
+
+    // Work to Home: Work clears and its cards shrink back into the card,
+    // whose launch points are cleared once they have landed. Nothing is
+    // locked meanwhile: swiping straight back down cancels the clean-up
+    // (the timer is cleared above) and launches from the same points.
+    if (tab === 'work' && next === 'home') {
+      setTab('home')
+      if (prefersReducedMotion()) {
+        setDeckLaunching(false)
+        return
+      }
+      handOffTimer.current = window.setTimeout(
+        () => setDeckLaunching(false),
+        RETURN_MS,
+      )
+      return
+    }
+
+    // Arriving at Work from another page, the card is there to land into.
+    setDeckLaunching(next === 'work')
     setTab(next)
   }
 
-  const onSections = isSection(tab)
-  // One swipe, one section, however gentle.
-  useSectionWheel(scrollerRef, onSections)
-  useEffect(() => {
-    if (!onSections) return
-    const target = pendingSection.current
-    pendingSection.current = null
-    if (target) sectionRefs.current[target]?.scrollIntoView()
+  /* Scrolling down on Home opens Work; scrolling up on Work closes it. The
+     page itself never scrolls. */
+  useSwipeIntent({
+    onDown: tab === 'home' ? () => navigate('work') : undefined,
+    onUp: tab === 'work' ? () => navigate('home') : undefined,
+  })
 
-    // Whichever section fills most of the screen is the current tab, so the
-    // menus mark it and the gear shows its versions.
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setTab((entry.target as HTMLElement).dataset.section as Tab)
-          }
-        }
-      },
-      { root: scrollerRef.current, threshold: 0.5 },
-    )
-    for (const node of Object.values(sectionRefs.current)) {
-      if (node) observer.observe(node)
-    }
-    return () => observer.disconnect()
-  }, [onSections])
+  const onHomeOrWork = isHomeOrWork(tab)
 
   const versions = PAGE_VERSIONS[tab]
   /*
@@ -129,8 +149,8 @@ function App() {
   */
   const activeVersion =
     versions && versions.includes(version) ? version : versions?.[0] ?? '01'
-  /* Home stays mounted while Work is on screen, so it keeps its own
-     version rather than following the page in view. */
+  /* Home stays mounted under Work, so it keeps its own version rather than
+     following the page on top. */
   const homeVersion = HOME_VERSIONS.includes(version)
     ? version
     : HOME_VERSIONS[0]
@@ -139,47 +159,49 @@ function App() {
     <MotionRoot>
       {/*
         Pages overlap while one leaves and the next arrives, crossfading.
-        Home and Work count as one page here, so moving between them is a
-        scroll, not a swap.
+        Home and Work count as one page here: Work is a layer over Home,
+        so moving between them never remounts Home.
       */}
       <div className="app-shell">
         <AnimatePresence initial={false}>
           <m.div
-            /* One key for both sections, so scrolling between them never
+            /* One key for Home and Work, so moving between them never
                remounts the page. */
-            key={onSections ? 'sections' : tab}
+            key={onHomeOrWork ? 'home-work' : tab}
             className="app-page"
-            data-tab={onSections ? 'sections' : tab}
+            data-tab={onHomeOrWork ? 'home-work' : tab}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.45, ease: 'easeOut' }}
           >
-            {onSections && (
-              <div className="app-sections" ref={scrollerRef}>
-                <div
-                  className="app-section"
-                  data-section="home"
-                  ref={(node) => {
-                    sectionRefs.current.home = node
-                  }}
-                >
+            {onHomeOrWork && (
+              <>
+                {/* Inert under Work, so focus and screen readers can't
+                    wander into the page behind it. */}
+                <div className="app-layer" inert={tab === 'work'}>
                   <Home
                     onNavigate={navigate}
                     version={homeVersion}
                     menuHidden={menuHidden}
+                    deckLaunching={deckLaunching}
+                    covered={tab === 'work'}
                   />
                 </div>
-                <div
-                  className="app-section"
-                  data-section="work"
-                  ref={(node) => {
-                    sectionRefs.current.work = node
-                  }}
-                >
-                  <Work onNavigate={navigate} menuHidden={menuHidden} />
-                </div>
-              </div>
+                <AnimatePresence>
+                  {tab === 'work' && (
+                    <m.div
+                      key="work"
+                      className="app-layer app-layer--over"
+                      /* Clears quickly on the way out, so what's seen is
+                         the cards shrinking back into Home's deck. */
+                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                    >
+                      <Work onNavigate={navigate} menuHidden={menuHidden} />
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </>
             )}
             {tab === 'foundations' && <Foundations />}
             {tab === 'gallery' && <Gallery />}

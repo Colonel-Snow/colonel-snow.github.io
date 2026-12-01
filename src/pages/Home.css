@@ -217,6 +217,21 @@
   filter: var(--filter-hud);
 }
 
+/*
+  With the Work view laid over the page, the photograph is its backdrop, so
+  the name and the overlay fade away and leave just the picture. They come
+  back as Work closes, in time for its cards to shrink into the deck.
+*/
+.scene__hud,
+.scene__titles {
+  transition: opacity 0.3s ease;
+}
+
+.scene[data-covered='true'] .scene__hud,
+.scene[data-covered='true'] .scene__titles {
+  opacity: 0;
+}
+
 /* ---------------------------------- */
 /* Corner brackets & frame rules       */
 /* ---------------------------------- */
@@ -297,175 +312,6 @@
   100% {
     opacity: 0.15;
   }
-}
-
-.scene__icon {
-  display: block;
-  /* Between the 24 and 32 steps: 24 read too small, 32 too heavy. */
-  width: calc(var(--space-5) + var(--space-1));
-  height: calc(var(--space-5) + var(--space-1));
-}
-
-/* The corner controls: home, resume and LinkedIn, in a row in the
-   top-right bracket. */
-.scene__tools {
-  /*
-    One timing for the whole reveal: the glyph's slide, the label's unfold
-    and its fade all share it, so they read as a single movement. An
-    ease-in-out curve, so it starts gently and settles rather than snapping.
-    Home's dropdown waits out the same duration before it drops.
-  */
-  --tool-reveal-duration: 0.45s;
-  --tool-reveal: var(--tool-reveal-duration) cubic-bezier(0.65, 0, 0.35, 1);
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  /* Its own width, never squeezed to the bracket's: an open label runs out
-     past the bracket's open end instead of being clipped. */
-  width: max-content;
-}
-
-.scene__tool {
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 0;
-  color: inherit;
-  text-decoration: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-/*
-  The label folded away beside each glyph. A one-column grid animates from
-  0fr to 1fr, which unfolds it to exactly its own width without a magic
-  max-width. The row is anchored to the bracket's right edge, so as the
-  label opens the glyph slides left to make room for it.
-*/
-.scene__tool-label {
-  display: grid;
-  grid-template-columns: 0fr;
-  transition: grid-template-columns var(--tool-reveal);
-}
-
-.scene__tool-label > span {
-  min-width: 0;
-  overflow: hidden;
-  padding-left: 0;
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  letter-spacing: var(--tracking-wider);
-  text-transform: uppercase;
-  opacity: 0;
-  transition: padding-left var(--tool-reveal), opacity var(--tool-reveal);
-}
-
-/* Hover only where there is a pointer to hover with, so a tap on a phone
-   doesn't leave a label stuck open. Keyboard focus opens it everywhere. */
-@media (hover: hover) {
-  .scene__tool:hover .scene__tool-label {
-    grid-template-columns: 1fr;
-  }
-
-  .scene__tool:hover .scene__tool-label > span {
-    padding-left: var(--space-2);
-    opacity: 1;
-  }
-}
-
-.scene__tool:focus-visible .scene__tool-label,
-.scene__tool[data-open='true'] .scene__tool-label {
-  grid-template-columns: 1fr;
-}
-
-.scene__tool:focus-visible .scene__tool-label > span,
-.scene__tool[data-open='true'] .scene__tool-label > span {
-  padding-left: var(--space-2);
-  opacity: 1;
-}
-
-/*
-  Home's dropdown: the pages under it, dropping into the frame from beneath
-  the Home glyph. The gap above is padding, not an offset, so the pointer
-  can travel from the glyph to the list without leaving the group.
-*/
-.scene__tool-group {
-  position: relative;
-}
-
-.scene__dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-4) 0 0;
-  list-style: none;
-  opacity: 0;
-  visibility: hidden;
-  translate: 0 calc(var(--space-2) * -1);
-  transition: opacity 0.2s ease, translate 0.2s ease, visibility 0s 0.2s;
-}
-
-.scene__dropdown[data-open='true'] {
-  opacity: 1;
-  visibility: visible;
-  translate: 0 0;
-  /* Held back until the Home label has finished unfolding, then drops.
-     Closing (the rule above) has no delay. */
-  transition: opacity 0.2s ease var(--tool-reveal-duration),
-    translate 0.2s ease var(--tool-reveal-duration),
-    visibility 0s var(--tool-reveal-duration);
-}
-
-.scene__dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  letter-spacing: var(--tracking-wider);
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--color-hud);
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color 0.2s ease, translate 0.2s ease;
-}
-
-.scene__dropdown-item .scene__icon {
-  width: var(--space-5);
-  height: var(--space-5);
-}
-
-button.scene__dropdown-item:hover {
-  translate: var(--space-2) 0;
-}
-
-button.scene__dropdown-item:focus-visible {
-  outline: var(--border-thick) solid var(--color-hud);
-  outline-offset: var(--space-1);
-}
-
-/* No page behind it yet: drawn, but quieter and inert. */
-.scene__dropdown-item[aria-disabled='true'] {
-  cursor: default;
-  color: var(--color-hud-dim);
-}
-
-.scene__tool:focus-visible {
-  outline: var(--border-thick) solid var(--color-hud);
-  outline-offset: var(--space-1);
 }
 
 /* ---------------------------------- */
@@ -880,6 +726,44 @@ button.scene__dropdown-item:focus-visible {
 }
 
 /*
+  The map's note, in the floating-chrome pill so it stays legible over the
+  map. It sits inside the map, just above the pin at the box's centre.
+  Shown only while the card is open, which only a pointer can do, so on
+  touch it stays out of the way.
+*/
+.scene__card-note {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% calc(-100% - var(--space-3) + var(--space-1));
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-chrome);
+  border: var(--border-thin) solid var(--color-chrome-border);
+  border-radius: var(--radius-pill);
+  backdrop-filter: blur(var(--blur-chrome));
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+  color: var(--color-hud);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, translate 0.2s ease;
+}
+
+.scene__card--bl[data-open='true'] .scene__card-note {
+  opacity: 1;
+  translate: -50% calc(-100% - var(--space-3));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene__card-note {
+    transition: none;
+  }
+}
+
+/*
   The frame the map is drawn into. It keeps the file's own aspect ratio and
   overflows the card, which the card clips — a wide card cannot show all of
   a squarer map without squashing it. The translate percentages resolve
@@ -1045,16 +929,6 @@ button.scene__dropdown-item:focus-visible {
     animation: none;
   }
 
-  .scene__tool-label,
-  .scene__tool-label > span,
-  .scene__dropdown,
-  .scene__dropdown-item {
-    transition: none;
-  }
-
-  button.scene__dropdown-item:hover {
-    translate: none;
-  }
 }
 
 /* ---------------------------------- */

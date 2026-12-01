@@ -10,6 +10,8 @@ import { type Tab } from '../types'
 import TypedWord from '../components/TypedWord'
 import ExpandingDeck from '../components/ExpandingDeck'
 import ViewfinderMenu from '../components/ViewfinderMenu'
+import NavTools from '../components/NavTools'
+import { workTileLayoutId } from '../workTransition'
 import './Home.css'
 
 /*
@@ -40,6 +42,8 @@ const THUMBS = [
   aiCaringThumb, // AI CARING
 ]
 
+const THUMB_LAYOUT_IDS = THUMBS.map((_, i) => workTileLayoutId(i))
+
 /*
   The line under the name. 04 sets it into the top edge of its inner
   viewport instead, so it is drawn in two places and each version shows one.
@@ -60,7 +64,6 @@ const STATUS = ['Studying', 'Researching', 'Designing', 'Teaching']
 /* Autofocus points: one inside the metering ring, four around it. */
 const AF_POINTS = ['center', 'top', 'right', 'bottom', 'left'] as const
 
-const LINKEDIN_URL = 'https://www.linkedin.com/in/kernellsnow'
 
 interface LocationCardProps {
   /* The place the pin marks, and the region whose map is shown. */
@@ -78,6 +81,8 @@ interface LocationCardProps {
   hoverZoom?: number
   focusX?: string
   focusY?: string
+  /* A line about the place, shown over the card while it is open. */
+  note?: string
 }
 
 function LocationCard({
@@ -91,6 +96,7 @@ function LocationCard({
   hoverZoom = zoom,
   focusX = '50%',
   focusY = '50%',
+  note,
 }: LocationCardProps) {
   // Open on mouse hover: the box grows and the map pulls back. Held in
   // state, not :hover, so Motion sees the change and springs it.
@@ -118,14 +124,13 @@ function LocationCard({
             '--map-focus-y': focusY,
           } as CSSProperties
         }
-        aria-hidden="true"
       >
         {/*
           Pin lives inside the map's own frame so it stays put on the map.
           Every child that would otherwise stretch with the box (the grid,
           the pin) is a layout element too, so Motion holds its shape.
         */}
-        <m.span layout className="scene__map-view">
+        <m.span layout className="scene__map-view" aria-hidden="true">
           <span className="scene__map-land" />
           <m.span
             layout
@@ -133,148 +138,25 @@ function LocationCard({
             style={{ left: pinX, top: pinY }}
           />
         </m.span>
-        <m.span layout className="scene__map-grid" />
+        <m.span layout className="scene__map-grid" aria-hidden="true" />
+        {/*
+          The note, set just above the pin. The map is always centred on the
+          point it marks (focus equals pin), so the pin sits at the middle of
+          this box and the note can anchor there, above the grid lines rather
+          than under them. Real text, so screen readers get it; only its
+          showing and hiding is visual.
+        */}
+        {note && (
+          <m.span layout className="scene__card-note">
+            {note}
+          </m.span>
+        )}
       </m.div>
       <p className="scene__card-labels">
         <span>{place}</span>
         <span>{region}</span>
       </p>
     </div>
-  )
-}
-
-/*
-  The three corner controls are drawn as a digital camera's own menu
-  glyphs: solid silhouettes with details knocked out, no outlines, so they
-  read at a glance at 24px.
-
-  Home: a house with a square window cut out and three speed lines off its
-  side, the way a camera marks its home or auto mode.
-*/
-function HomeIcon() {
-  return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M8.5 1.2 16.4 8.4V22.5H.6V8.4ZM6 11.6h5v5H6Z"
-      />
-      <path
-        d="M17.6 12.4l5.2 6.4M17.6 16l4 4.9M17.6 19.6l2.4 2.9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-/*
-  Resume: a memory card, clipped at the top-left corner, with its four
-  contacts knocked out of the solid body.
-*/
-function SdCardIcon() {
-  return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M8.6 1H17.5A2.5 2.5 0 0 1 20 3.5v17a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 20.5V5.6ZM8.9 4.6h1.5v3.6H8.9ZM11.4 3.2h1.5v5h-1.5ZM13.9 3.2h1.5v5h-1.5ZM16.4 3.2h1.5v5h-1.5Z"
-      />
-    </svg>
-  )
-}
-
-/*
-  LinkedIn: the round version of the brand mark, a solid disc with "in" cut
-  out of it. Solid with the detail knocked out, like its neighbours.
-*/
-function LinkedInIcon() {
-  return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12 0a12 12 0 1 0 0 24a12 12 0 1 0 0-24ZM7.05 5.05a1.55 1.55 0 1 0 0 3.1a1.55 1.55 0 1 0 0-3.1ZM5.55 9.25h3v8.95h-3ZM10.1 9.25h2.9v1.3c.5-.9 1.6-1.6 3.1-1.6 2.6 0 3 1.8 3 4.1v5.15h-3v-4.6c0-1.1-.1-2.3-1.4-2.3s-1.7 1-1.7 2.3v4.6h-2.9Z"
-      />
-    </svg>
-  )
-}
-
-/*
-  Work, for the Home dropdown: a stack of frames, the front one solid with
-  its picture knocked out and the two behind reduced to their exposed edges,
-  the way a camera marks its playback roll.
-*/
-function WorkIcon() {
-  return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path fillRule="evenodd" clipRule="evenodd" d="M1 3.5h15v11H1ZM3 5.5v7h11v-7Z" />
-      <path
-        d="M18.6 6.4V17.6H4M21.8 9.6V20.8H7.2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="square"
-      />
-    </svg>
-  )
-}
-
-/*
-  About: a raised hand mid-wave, solid, with the gaps between the fingers
-  knocked out and a motion arc either side.
-*/
-function WaveIcon() {
-  return (
-    <svg
-      className="scene__icon"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <g transform="rotate(-24 12 13)">
-        <rect x="7.2" y="10" width="10.6" height="11" rx="4.2" />
-        <rect x="7.2" y="4.2" width="2.3" height="9" rx="1.15" />
-        <rect x="9.9" y="2.4" width="2.3" height="10" rx="1.15" />
-        <rect x="12.6" y="3" width="2.3" height="10" rx="1.15" />
-        <rect x="15.3" y="5.2" width="2.3" height="8" rx="1.15" />
-        <path
-          d="M9.4 17.6 4.9 12.4"
-          stroke="currentColor"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-        />
-      </g>
-      <path
-        d="M2.2 7.6a6 6 0 0 1 2.6-4.4M20.6 17.2a6 6 0 0 1-2.4 4.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   )
 }
 
@@ -351,34 +233,34 @@ interface HomeProps {
   version?: string
   /* Leaves the side menu out, from the gear's checkbox. */
   menuHidden?: boolean
+  /*
+    True while the Work view is opening over this page or closing back into
+    it. The deck stays closed (opening it is the hover's job), but every
+    thumbnail gets a place on the card to grow from or shrink into.
+  */
+  deckLaunching?: boolean
+  /*
+    True while the Work view is laid over this page. Work has no backdrop of
+    its own, so the photograph shows through behind it; everything drawn on
+    the photograph steps out of the way.
+  */
+  covered?: boolean
 }
 
-function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
+function Home({
+  onNavigate,
+  version = '01',
+  menuHidden = false,
+  deckLaunching = false,
+  covered = false,
+}: HomeProps) {
   const sceneRef = useRef<HTMLElement>(null)
   // Whether the Work card's deck is open: on mouse hover or keyboard focus.
   const [deckOpen, setDeckOpen] = useState(false)
-  // Whether the Home control's dropdown (About, Work) is showing.
-  const [homeMenuOpen, setHomeMenuOpen] = useState(false)
 
   const scene = SCENE
 
   useHandheldDrift(sceneRef)
-  /*
-    Work is the next section down. As soon as this one starts scrolling
-    away, the Work card's deck opens, so the projects are already spread
-    out as their section slides up into view.
-  */
-  const [scrollingAway, setScrollingAway] = useState(false)
-  useEffect(() => {
-    const node = sceneRef.current
-    if (!node) return
-    const observer = new IntersectionObserver(
-      ([entry]) => setScrollingAway(entry.intersectionRatio < 0.97),
-      { threshold: [0, 0.97] },
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
 
   /* The iris opens on first paint from the class alone, so the picture is
      never shown before the blades close over it. */
@@ -387,6 +269,7 @@ function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
     <section
       className="scene scene--iris"
       data-version={version}
+      data-covered={covered}
       ref={sceneRef}
       data-scene={scene.id}
       style={
@@ -432,95 +315,7 @@ function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
         </div>
 
         <div className="scene__bracket scene__bracket--tr">
-          {/*
-            Each control is its glyph plus a label folded away beside it. On
-            hover or keyboard focus the label unfolds, and since the row is
-            anchored to the right edge, the glyph slides over to make room.
-          */}
-          <div className="scene__tools">
-            {/*
-              Home opens a dropdown of the pages under it rather than
-              navigating, since this is already the home page. Pointer hover
-              opens it, a click or Enter toggles it, Escape or leaving
-              closes it.
-            */}
-            <div
-              className="scene__tool-group"
-              onPointerEnter={(event) => {
-                if (event.pointerType !== 'touch') setHomeMenuOpen(true)
-              }}
-              onPointerLeave={() => setHomeMenuOpen(false)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setHomeMenuOpen(false)
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setHomeMenuOpen(false)
-                }
-              }}
-            >
-              <button
-                type="button"
-                className="scene__tool"
-                onClick={() => setHomeMenuOpen((current) => !current)}
-                aria-expanded={homeMenuOpen}
-                aria-controls="scene-home-menu"
-                data-open={homeMenuOpen}
-              >
-                <HomeIcon />
-                <span className="scene__tool-label">
-                  <span>Home</span>
-                </span>
-              </button>
-              <ul
-                id="scene-home-menu"
-                className="scene__dropdown"
-                data-open={homeMenuOpen}
-              >
-                {/* No About page yet, so it is a label, like Play. */}
-                <li>
-                  <span className="scene__dropdown-item" aria-disabled="true">
-                    <WaveIcon />
-                    About
-                  </span>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className="scene__dropdown-item"
-                    onClick={() => onNavigate('work')}
-                    tabIndex={homeMenuOpen ? 0 : -1}
-                  >
-                    <WorkIcon />
-                    Work
-                  </button>
-                </li>
-              </ul>
-            </div>
-            <button
-              type="button"
-              className="scene__tool"
-              onClick={() => onNavigate('resume')}
-              aria-label="Open resume"
-            >
-              <SdCardIcon />
-              <span className="scene__tool-label">
-                <span>Resume</span>
-              </span>
-            </button>
-            <a
-              className="scene__tool"
-              href={LINKEDIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="LinkedIn profile (opens in a new tab)"
-            >
-              <LinkedInIcon />
-              <span className="scene__tool-label">
-                <span>LinkedIn</span>
-              </span>
-            </a>
-          </div>
+          <NavTools active="home" onNavigate={onNavigate} />
         </div>
 
         {/* The AF reticle that 04 draws in place of the focus frame. */}
@@ -556,13 +351,16 @@ function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
           place="Kenai"
           region="Alaska"
           map={alaskaMap}
-          mapAspect={450 / 360}
+          mapAspect={520 / 360}
+          // Kenai, on the west shore of the Kenai Peninsula, where it meets
+          // Cook Inlet: about (281, 221) on the 520 x 360 map.
           pinX="54%"
-          pinY="70%"
+          pinY="61.5%"
           zoom={2.2}
           hoverZoom={1.5}
           focusX="54%"
-          focusY="66%"
+          focusY="61.5%"
+          note="Dipnetting with my Dad :)"
         />
 
         <button
@@ -579,7 +377,12 @@ function Home({ onNavigate, version = '01', menuHidden = false }: HomeProps) {
         >
           <ExpandingDeck
             images={THUMBS}
-            open={deckOpen || scrollingAway}
+            /* Closed for the hand-off even when hovered, so clicking the
+               card launches the cards exactly as scrolling does: dealt one
+               after another from a single pile, not from the open grid. */
+            open={deckOpen && !deckLaunching}
+            launching={deckLaunching}
+            tileLayoutIds={THUMB_LAYOUT_IDS}
           />
           <span className="scene__card-labels">
             <span>Work &amp;</span>

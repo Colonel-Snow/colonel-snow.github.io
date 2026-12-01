@@ -10,6 +10,17 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/*
+  No rubber-band stretch at the page's edges, and no two-finger swipe back
+  or forward. Home and Work don't scroll: a swipe there is read as a
+  gesture, and the browser dragging the whole page around on the same swipe
+  made it look like the gesture had been ignored.
+*/
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   min-height: 100svh;

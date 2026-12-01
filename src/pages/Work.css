@@ -1,7 +1,7 @@
 /*
   Work & Projects. One screen, two layers: Home's viewfinder overlay on top,
-  and the work inside the space it leaves — a reel of project cards that
-  scrolls sideways, and a row of stills below.
+  and the work inside the space it leaves — the four project cards, two by
+  two, filling it.
 
   The overlay is Home's version 02, not a lookalike of it. The menu is the
   shared ViewfinderMenu component; the rest of the geometry (insets, bracket
@@ -9,8 +9,10 @@
   Home.css, so moving between the two pages the chrome stays put and only
   the contents change. If Home's frame moves, move this with it.
 
-  The page sets its own palette inside the block, the way Gallery does, so it
-  stays dark regardless of prefers-color-scheme. The HUD tokens take Home
+  There is no backdrop: Work is laid over Home, and Home's photograph shows
+  through behind the cards. The page sets its own palette inside the block,
+  the way Gallery does, so the card panels stay dark regardless of
+  prefers-color-scheme. The HUD tokens take Home
   version 02's values; the page tokens are derived from them.
 */
 
@@ -34,7 +36,7 @@
     bracket at the top, of the menu at the left, and of the corner rules
     at the right and foot.
   */
-  --work-content-top: calc(var(--work-inset-y) + var(--space-9));
+  --work-content-top: calc(var(--work-inset-y) + var(--space-8) + var(--space-3));
   --work-content-left: calc(var(--work-inset-x) + var(--space-10));
   --work-content-right: calc(var(--work-inset-x) + var(--space-5));
   --work-content-bottom: calc(var(--work-inset-y) + var(--space-5));
@@ -49,7 +51,45 @@
   min-height: 36rem;
   overflow: hidden;
   color: var(--color-text);
-  background: var(--color-bg);
+}
+
+/*
+  The overlay and the card text arrive as Home's own overlay fades away.
+  The card images are left out: they are already on screen, flying in from
+  Home's deck, so the fade sits on everything around them, and the card
+  frames draw in around the images as they land.
+*/
+.work__hud,
+.work__card-body {
+  animation: work-reveal 0.35s ease-out 0.3s both;
+}
+
+.work__card {
+  /* Each frame draws in a beat after the last, in step with its image
+     (CARD_STAGGER in workTransition.ts). */
+  animation: work-frame-reveal 0.35s ease-out
+    calc(0.3s + var(--i, 0) * 0.08s) both;
+}
+
+@keyframes work-reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes work-frame-reveal {
+  from {
+    border-color: transparent;
+    background-color: transparent;
+  }
+}
+
+/* Unclipped while the images fly in, so none is cut off at its card's edge
+   on the way. Stacked in reverse while they wait on Home's card, so the
+   next one to leave is always the one on top of the pile. */
+.work[data-arriving='true'] .work__card {
+  z-index: calc(10 - var(--i, 0));
+  overflow: visible;
 }
 
 /* ---------------------------------- */
@@ -77,21 +117,24 @@
   border-bottom-color: transparent;
 }
 
-/* An empty turn of the frame, as on Home. */
+/* Holds the corner navigation, at the same length as Home's. */
 .work__bracket--tr {
   top: var(--work-inset-y);
   right: var(--work-inset-x);
-  min-width: var(--space-9);
-  min-height: var(--space-7);
+  display: flex;
+  justify-content: flex-end;
+  width: calc(var(--space-10) + var(--space-9));
   border-top-right-radius: var(--corner-radius);
   border-left-color: transparent;
   border-bottom-color: transparent;
 }
 
+/* In the overlay's own voice, like Home's status in the same corner and the
+   menu's items: a HUD label, not a headline. */
 .work__title {
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: var(--font-regular);
+  font-size: var(--text-md);
+  font-weight: var(--font-medium);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
@@ -120,6 +163,18 @@
   border-bottom-right-radius: var(--corner-radius);
 }
 
+/* With the side menu hidden from the gear, its column is given back to the
+   cards: the same margin on the left as on the right. */
+.work[data-menu-hidden='true'] {
+  --work-content-left: var(--work-content-right);
+}
+
+/* The overlay ignores the pointer so it can't block the cards; the
+   controls in it take it back. */
+.work__tools {
+  pointer-events: auto;
+}
+
 /* Placement only; the menu itself is ViewfinderMenu. Lined up with the
    frame's corner brackets, as on Home. */
 .work__menu {
@@ -138,40 +193,39 @@
   position: absolute;
   inset: var(--work-content-top) var(--work-content-right)
     var(--work-content-bottom) var(--work-content-left);
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  row-gap: var(--space-5);
-}
-
-/* ---------------------------------- */
-/* Reel                                */
-/* ---------------------------------- */
-
-.work__reel {
   display: flex;
-  gap: var(--space-5);
-  min-height: 0;
-  margin: 0;
-  padding: 0 0 var(--space-3);
-  list-style: none;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-hud-veil) transparent;
 }
 
-.work__reel:focus-visible {
-  outline: var(--border-thick) solid var(--color-text);
-  outline-offset: var(--space-2);
+/* ---------------------------------- */
+/* Cards                               */
+/* ---------------------------------- */
+
+/*
+  Two by two, filling the content area, so all four fit on one screen.
+  Each card spans an image row and a text row of this grid (subgrid), so
+  the two cards side by side share one text height and their images line
+  up even when one title wraps and the other doesn't. The images take
+  whatever height the text leaves.
+*/
+.work__reel {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr) auto);
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .work__card {
-  flex: 0 0 64%;
-  display: flex;
-  flex-direction: column;
+  grid-row: span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  /* The reel's gap separates cards; inside one, image meets text. */
+  row-gap: 0;
+  min-height: 0;
   overflow: hidden;
-  scroll-snap-align: start;
   background: var(--color-bg);
   border: var(--border-thin) solid var(--color-border);
   border-radius: var(--radius-md);
@@ -180,27 +234,29 @@
 .work__card-image {
   display: block;
   width: 100%;
-  flex: 1;
+  height: 100%;
   min-height: 0;
   object-fit: cover;
   border-bottom: var(--border-thin) solid var(--color-border);
 }
 
 .work__card-body {
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 
 .work__card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--space-6);
-  row-gap: var(--space-3);
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
 }
 
 .work__card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-weight: var(--font-regular);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
@@ -209,16 +265,16 @@
 .work__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .work__tag {
-  min-width: var(--space-9);
+  min-width: var(--space-8);
   padding: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -228,57 +284,29 @@
 }
 
 .work__card-summary {
-  margin-top: var(--space-4);
-  max-width: 72ch;
+  /* Two lines at most, so a long summary can't squeeze its image. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
 
 /* ---------------------------------- */
-/* Snapshots                           */
+/* Motion & breakpoints                */
 /* ---------------------------------- */
 
-.work__snapshots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  column-gap: var(--space-5);
-  row-gap: var(--space-3);
-  padding-left: var(--space-9);
+@media (prefers-reduced-motion: reduce) {
+  .work__hud,
+  .work__card-body,
+  .work__card {
+    animation: none;
+  }
 }
-
-.work__snapshot-list {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  /* Subgrid shares the column gap only; rows need their own. */
-  row-gap: var(--space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.work__snapshot img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 20 / 9;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-}
-
-/* Captions the row from under its last still. */
-.work__snapshots-title {
-  grid-column: 4;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: var(--font-regular);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-/* ---------------------------------- */
-/* Breakpoints                         */
-/* ---------------------------------- */
 
 /* Home version 02's desktop insets. */
 @media (min-width: 1024px) {
@@ -307,6 +335,16 @@
     font-size: var(--text-lg);
   }
 
+  /* Too narrow for the title and the icons at full size: the title steps
+     down, and the icon bracket hugs its icons. */
+  .work__title {
+    font-size: var(--text-sm);
+  }
+
+  .work__bracket--tr {
+    width: auto;
+  }
+
   .work__corner {
     display: none;
   }
@@ -317,29 +355,24 @@
     translate: none;
   }
 
-  .work__card {
-    flex-basis: 85%;
+  /* One column of four: two across makes images too narrow for the logos.
+     No room for tags and a summary, so each card is its image and title. */
+  .work__reel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr) auto);
+    gap: var(--space-3);
   }
 
-  .work__card-head {
-    column-gap: var(--space-4);
+  .work__card-body {
+    padding: var(--space-2) var(--space-3) var(--space-3);
   }
 
-  .work__tags {
-    gap: var(--space-2);
+  .work__card-title {
+    font-size: var(--text-sm);
   }
 
-  .work__tag {
-    min-width: 0;
-    font-size: var(--text-xs);
-  }
-
-  .work__snapshots {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-left: 0;
-  }
-
-  .work__snapshots-title {
-    grid-column: 1 / -1;
+  .work__tags,
+  .work__card-summary {
+    display: none;
   }
 }
